@@ -13,6 +13,7 @@ const campaignSchema = z.object({
   targetScope: z.enum(["all", "course", "batch", "user"]),
   targetId: z.string().uuid().optional().or(z.literal("")),
   scheduledFor: z.string().optional().nullable(),
+  saveAsDraft: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -24,13 +25,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid payload" }, { status: 400 });
   }
 
-  const { title, body, actionUrl, targetScope, targetId, scheduledFor } = parsed.data;
+  const { title, body, actionUrl, targetScope, targetId, scheduledFor, saveAsDraft } = parsed.data;
+  if (targetScope !== "all" && !targetId) {
+    return NextResponse.json({ error: `Target ID is required for "${targetScope}" audience.` }, { status: 400 });
+  }
+
   const admin = createSupabaseAdminClient();
-  const isScheduled = Boolean(scheduledFor && new Date(scheduledFor).getTime() > Date.now());
+  const isDraft = Boolean(saveAsDraft);
+  const scheduledDate = scheduledFor ? new Date(scheduledFor) : null;
+  if (scheduledDate && Number.isNaN(scheduledDate.getTime())) {
+    return NextResponse.json({ error: "Invalid scheduled time" }, { status: 400 });
+  }
+  const scheduledIso = scheduledDate ? scheduledDate.toISOString() : null;
+  const isScheduled = !isDraft && Boolean(scheduledDate && scheduledDate.getTime() > Date.now());
+  const status = isDraft ? "draft" : isScheduled ? "scheduled" : "sent";
 
   // Resolve target recipients
   let recipientIds: string[] = [];
-  if (!isScheduled) {
+  if (status === "sent") {
     if (targetScope === "all") {
       const { data } = await admin.from("profiles").select("id").eq("is_active", true).is("deleted_at", null);
       recipientIds = ((data ?? []) as Array<{ id: string }>).map((r) => r.id);
@@ -53,19 +65,19 @@ export async function POST(request: NextRequest) {
       body,
       action_url: actionUrl || null,
       target_scope: targetScope,
-      target_id: targetId || null,
-      scheduled_for: scheduledFor || null,
-      status: isScheduled ? "scheduled" : "sent",
+      target_id: targetScope === "all" ? null : targetId || null,
+      scheduled_for: scheduledIso,
+      status,
       recipient_count: recipientIds.length,
       created_by: auth.ctx.userId,
-      sent_at: isScheduled ? null : new Date().toISOString(),
+      sent_at: status === "sent" ? new Date().toISOString() : null,
     })
     .select("*")
     .single();
 
   if (campErr) return NextResponse.json({ error: campErr.message }, { status: 400 });
 
-  if (!isScheduled && recipientIds.length > 0) {
+  if (status === "sent" && recipientIds.length > 0) {
     const rows = recipientIds.map((uid) => ({
       user_id: uid,
       type: "announcement",
@@ -73,15 +85,26 @@ export async function POST(request: NextRequest) {
       body,
       action_url: actionUrl || null,
     }));
-    await admin.from("notifications").insert(rows);
+    const { error: notifErr } = await admin.from("notifications").insert(rows);
+    if (notifErr) {
+      await admin
+        .from("notification_campaigns")
+        .update({ status: "failed", recipient_count: 0 })
+        .eq("id", campaign.id);
+      return NextResponse.json({ error: notifErr.message }, { status: 500 });
+    }
   }
 
   await writeAuditLog({
     actorId: auth.ctx.userId,
-    action: isScheduled ? "NOTIFICATION_SCHEDULED" : "NOTIFICATION_BROADCAST_SENT",
+    action: isDraft
+      ? "NOTIFICATION_DRAFT_CREATED"
+      : isScheduled
+        ? "NOTIFICATION_SCHEDULED"
+        : "NOTIFICATION_BROADCAST_SENT",
     entityType: "notification_campaigns",
     entityId: campaign?.id ?? null,
-    newValues: { title, targetScope, recipientCount: recipientIds.length },
+    newValues: { title, targetScope, status, recipientCount: recipientIds.length },
   });
 
   return NextResponse.json({ ok: true, campaign, deliveredCount: recipientIds.length });
