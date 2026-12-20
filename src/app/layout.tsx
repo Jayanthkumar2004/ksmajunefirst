@@ -35,7 +35,6 @@ export const metadata: Metadata = {
   description:
     "An industry-focused learning platform combining structured curricula, hands-on engineering projects, timed assessments, coding labs, and mentorship.",
   applicationName: "KS-MA-JUNE-FIRST",
-  manifest: "/manifest.json",
   other: {
     "mobile-web-app-capable": "yes",
   },
@@ -64,6 +63,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
       <head>
+        <link rel="manifest" href="/manifest.json" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-background font-sans text-foreground">
