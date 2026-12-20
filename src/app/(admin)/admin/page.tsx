@@ -18,6 +18,7 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { EnrollmentLineChart, ScoreBarChart } from "@/components/charts/performance-charts";
 import { formatPercentage } from "@/lib/utils";
 import type { AdminDashboardStats, LeaderboardEntry } from "@/types/domain";
@@ -167,6 +168,7 @@ export default async function AdminDashboardPage() {
                       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-royal-100 text-xs font-bold text-royal-800">
                         {s.rank}
                       </span>
+                      <UserAvatar src={s.avatar_url} name={s.full_name} size="xs" />
                       <span className="font-medium text-royal-950">{s.full_name}</span>
                     </div>
                     <div className="flex items-center gap-3">

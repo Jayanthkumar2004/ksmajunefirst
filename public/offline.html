@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#315C45" />
+    <title>Offline | KS-MA-JUNE-FIRST</title>
+    <style>
+      :root {
+        --bg: #f8f9fb;
+        --surface: #ffffff;
+        --text: #17191f;
+        --muted: #687080;
+        --border: #e6e8ed;
+        --accent: #315c45;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101114;
+          --surface: #1a1d22;
+          --text: #f3f4f6;
+          --muted: #9ca3af;
+          --border: #30343b;
+          --accent: #78a88a;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      }
+      .card {
+        max-width: 400px;
+        width: 100%;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 32px 24px;
+        text-align: center;
+      }
+      .icon {
+        width: 56px;
+        height: 56px;
+        margin: 0 auto 16px;
+        border-radius: 14px;
+        background: #315c45;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      h1 { font-size: 20px; margin: 0 0 8px; }
+      p { font-size: 14px; color: var(--muted); margin: 0 0 24px; line-height: 1.5; }
+      button {
+        border: none;
+        border-radius: 8px;
+        padding: 10px 20px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #ffffff;
+        background: #315c45;
+        cursor: pointer;
+      }
+      button:active { opacity: 0.9; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="icon">
+        <svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M6.5 11.5L16 7l9.5 4.5L16 16l-9.5-4.5Z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" />
+          <path d="M9.5 15.5V21c0 0 2.8 2.5 6.5 2.5s6.5-2.5 6.5-2.5v-5.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <h1>You&rsquo;re offline</h1>
+      <p>Check your internet connection to continue learning, taking exams, and syncing progress on KS-MA-JUNE-FIRST.</p>
+      <button type="button" onclick="window.location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

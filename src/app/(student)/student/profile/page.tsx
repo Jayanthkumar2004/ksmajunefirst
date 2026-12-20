@@ -31,6 +31,7 @@ export default async function StudentProfilePage() {
         initialPhone={session.profile.phone ?? ""}
         initialBio={session.profile.bio ?? ""}
         initialGoals={session.profile.learning_goals ?? ""}
+        initialAvatarUrl={session.profile.avatar_url ?? null}
       />
     </div>
   );

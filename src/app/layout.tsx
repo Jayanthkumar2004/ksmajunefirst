@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Manrope } from "next/font/google";
 import { Toaster } from "sonner";
 import { THEME_INIT_SCRIPT, ThemeProvider } from "@/components/theme/theme-provider";
+import { PwaRegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
 
 const inter = Inter({
@@ -16,6 +17,16 @@ const manrope = Manrope({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#315C45" },
+    { media: "(prefers-color-scheme: dark)", color: "#15171B" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: {
     default: "KS-MA-JUNE-FIRST — Learning & Assessment Platform",
@@ -23,6 +34,22 @@ export const metadata: Metadata = {
   },
   description:
     "An industry-focused learning platform combining structured curricula, hands-on engineering projects, timed assessments, coding labs, and mentorship.",
+  applicationName: "KS-MA-JUNE-FIRST",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "KS-MA",
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({
@@ -38,6 +65,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-background font-sans text-foreground">
         <ThemeProvider>
           {children}
+          <PwaRegister />
           <Toaster position="top-right" richColors closeButton />
         </ThemeProvider>
       </body>

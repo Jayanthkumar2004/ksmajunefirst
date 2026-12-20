@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { buildCsv, formatDate } from "@/lib/utils";
 
 export interface StudentRow {
@@ -29,6 +30,7 @@ export interface StudentRow {
   full_name: string;
   email: string;
   phone: string | null;
+  avatar_url?: string | null;
   bio: string | null;
   learning_goals: string | null;
   is_active: boolean;
@@ -460,10 +462,15 @@ export function StudentsManager({
                 filtered.map((s) => (
                   <tr key={s.id} className="hover:bg-royal-50/40">
                     <td className="py-3 pr-4">
-                      <div className="font-medium text-royal-950">{s.full_name}</div>
-                      {s.suspension_reason && (
-                        <div className="text-[11px] text-red-600">Reason: {s.suspension_reason}</div>
-                      )}
+                      <div className="flex items-center gap-2.5">
+                        <UserAvatar src={s.avatar_url} name={s.full_name} size="sm" />
+                        <div>
+                          <div className="font-medium text-royal-950">{s.full_name}</div>
+                          {s.suspension_reason && (
+                            <div className="text-[11px] text-red-600">Reason: {s.suspension_reason}</div>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="py-3 pr-4 text-muted-foreground">{s.email}</td>
                     <td className="py-3 pr-4">

@@ -12,7 +12,7 @@ export default async function AdminStaffPage() {
   const [rolesRes, coursesRes] = await Promise.all([
     supabase
       .from("user_roles")
-      .select("role, profiles(id, full_name, email, is_active, status, created_at)")
+      .select("role, profiles(id, full_name, email, avatar_url, is_active, status, created_at)")
       .in("role", ["super_admin", "admin", "instructor", "mentor"]),
     supabase.from("courses").select("id, title").order("title"),
   ]);
@@ -23,6 +23,7 @@ export default async function AdminStaffPage() {
       id: string;
       full_name: string;
       email: string;
+      avatar_url: string | null;
       is_active: boolean;
       status?: string;
       created_at: string;
@@ -35,6 +36,7 @@ export default async function AdminStaffPage() {
       id: r.profiles!.id,
       full_name: r.profiles!.full_name,
       email: r.profiles!.email,
+      avatar_url: r.profiles!.avatar_url,
       role: r.role,
       is_active: r.profiles!.is_active,
       status: r.profiles!.status ?? (r.profiles!.is_active ? "active" : "inactive"),

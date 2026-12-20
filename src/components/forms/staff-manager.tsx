@@ -8,12 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { formatDate } from "@/lib/utils";
 
 export interface StaffRow {
   id: string;
   full_name: string;
   email: string;
+  avatar_url?: string | null;
   role: string;
   is_active: boolean;
   status: string;
@@ -181,7 +183,12 @@ export function StaffManager({
             <tbody className="divide-y divide-border">
               {staff.map((m) => (
                 <tr key={`${m.id}-${m.role}`}>
-                  <td className="py-3 pr-4 font-medium text-royal-950">{m.full_name}</td>
+                  <td className="py-3 pr-4">
+                    <div className="flex items-center gap-2.5">
+                      <UserAvatar src={m.avatar_url} name={m.full_name} size="sm" />
+                      <span className="font-medium text-royal-950">{m.full_name}</span>
+                    </div>
+                  </td>
                   <td className="py-3 pr-4 text-muted-foreground">{m.email}</td>
                   <td className="py-3 pr-4"><Badge variant="secondary" className="capitalize">{m.role.replace("_", " ")}</Badge></td>
                   <td className="py-3 pr-4">

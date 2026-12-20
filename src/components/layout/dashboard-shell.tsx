@@ -37,7 +37,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { cn, getInitials } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { BrandLogo } from "@/components/brand/logo";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
@@ -278,9 +279,7 @@ export function DashboardShell({
             <ThemeSwitcher />
             <NotificationBell userId={profile.id} />
             <div className="ml-1 flex items-center gap-2 rounded-md border border-border bg-surface py-1 pl-1 pr-2.5">
-              <div className="flex h-6 w-6 items-center justify-center rounded bg-accent text-[11px] font-semibold text-accent-foreground">
-                {getInitials(profile.full_name)}
-              </div>
+              <UserAvatar src={profile.avatar_url} name={profile.full_name} size="xs" shape="rounded" />
               <span className="hidden max-w-[130px] truncate text-xs font-medium text-foreground sm:block">
                 {profile.full_name}
               </span>

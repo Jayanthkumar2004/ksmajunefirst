@@ -1,7 +1,8 @@
 import { Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatPercentage, getInitials } from "@/lib/utils";
+import { formatPercentage } from "@/lib/utils";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import type { LeaderboardEntry } from "@/types/domain";
 
 export function LeaderboardTable({
@@ -46,9 +47,7 @@ export function LeaderboardTable({
                   <td className="py-3 pr-4 font-heading font-bold text-royal-800">#{row.rank}</td>
                   <td className="py-3 pr-4">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-royal-700 text-xs font-semibold text-white">
-                        {getInitials(row.full_name)}
-                      </span>
+                      <UserAvatar src={row.avatar_url} name={row.full_name} size="sm" />
                       <span className="font-medium text-royal-950">{row.full_name}</span>
                     </div>
                   </td>

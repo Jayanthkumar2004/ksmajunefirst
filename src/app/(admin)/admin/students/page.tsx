@@ -25,7 +25,7 @@ export default async function AdminStudentsPage() {
       supabase
         .from("profiles")
         .select(
-          "id, full_name, email, phone, bio, learning_goals, is_active, status, suspension_reason, banned_until, community_banned, created_at",
+          "id, full_name, email, phone, avatar_url, bio, learning_goals, is_active, status, suspension_reason, banned_until, community_banned, created_at",
         )
         .in("id", studentIds)
         .order("created_at", { ascending: false }),
