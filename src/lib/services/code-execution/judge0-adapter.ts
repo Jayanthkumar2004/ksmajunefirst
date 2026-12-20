@@ -1,6 +1,7 @@
 import "server-only";
 import type { CodingLanguage, ExecutionVerdict } from "@/types/domain";
 import type { CodeExecutionService, ExecutionRequest, ExecutionResult } from "./types";
+import { WandboxAdapter } from "./wandbox-adapter";
 
 /**
  * Judge0 CE language IDs (compatible with ce.judge0.com, RapidAPI Judge0 CE,
@@ -62,6 +63,15 @@ function decodeBase64(value: string | null | undefined): string | null {
   } catch {
     return value;
   }
+}
+
+function isHtmlResponse(text: string): boolean {
+  const trimmed = text.trimStart().toLowerCase();
+  return trimmed.startsWith("<!doctype html") || trimmed.startsWith("<html");
+}
+
+function isTransientStatus(status: number): boolean {
+  return status === 429 || status === 502 || status === 503 || status === 504;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -174,11 +184,19 @@ export class Judge0Adapter implements CodeExecutionService {
       }
 
       if (!submitRes.ok) {
+        if (isTransientStatus(submitRes.status)) {
+          const fallback = new WandboxAdapter(this.timeoutMs);
+          return await fallback.execute(request);
+        }
         const errText = await submitRes.text().catch(() => "");
+        const detail =
+          errText && !isHtmlResponse(errText)
+            ? `: ${errText.slice(0, 200)}`
+            : " (upstream gateway unavailable)";
         return {
           verdict: "internal_error",
           stdout: null,
-          stderr: `Execution provider returned HTTP ${submitRes.status}${errText ? `: ${errText.slice(0, 200)}` : ""}`,
+          stderr: `Execution provider returned HTTP ${submitRes.status}${detail}`,
           compileOutput: null,
           executionTimeMs: null,
           memoryKb: null,
@@ -259,6 +277,10 @@ export class Judge0Adapter implements CodeExecutionService {
       };
     } catch (err) {
       const isTimeout = err instanceof Error && err.name === "AbortError";
+      if (!isTimeout) {
+        const fallback = new WandboxAdapter(this.timeoutMs);
+        return await fallback.execute(request);
+      }
       return {
         verdict: isTimeout ? "time_limit_exceeded" : "internal_error",
         stdout: null,
