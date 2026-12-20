@@ -4,8 +4,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   CheckCircle2,
+  Download,
+  ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   Loader2,
   Pencil,
   Plus,
@@ -29,9 +32,21 @@ export interface AdminAssignmentSubmission {
   submission_type: string;
   text_content: string | null;
   file_name: string | null;
+  file_storage_path?: string | null;
+  file_url?: string | null;
   is_late: boolean;
   status: string;
   submitted_at: string;
+}
+
+function isImageFile(name: string | null): boolean {
+  if (!name) return false;
+  return /\.(png|jpe?g|webp|gif)$/i.test(name);
+}
+
+function isPdfFile(name: string | null): boolean {
+  if (!name) return false;
+  return /\.pdf$/i.test(name);
 }
 
 export interface AdminAssignmentRow {
@@ -63,6 +78,7 @@ export function AdminAssignmentsManager({
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewingSubsFor, setViewingSubsFor] = useState<AdminAssignmentRow | null>(null);
+  const [previewPdfId, setPreviewPdfId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -419,7 +435,15 @@ export function AdminAssignmentsManager({
                 <CardTitle>Submissions: {viewingSubsFor.title}</CardTitle>
                 <CardDescription>{viewingSubsFor.submissions.length} total submission(s)</CardDescription>
               </div>
-              <Button type="button" variant="ghost" size="icon" onClick={() => setViewingSubsFor(null)}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  setViewingSubsFor(null);
+                  setPreviewPdfId(null);
+                }}
+              >
                 <X className="h-4 w-4" />
               </Button>
             </CardHeader>
@@ -430,7 +454,7 @@ export function AdminAssignmentsManager({
                 </p>
               ) : (
                 viewingSubsFor.submissions.map((sub) => (
-                  <div key={sub.id} className="space-y-1.5 py-3 text-sm">
+                  <div key={sub.id} className="space-y-2 py-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium text-foreground">{sub.student_name}</span>
                       <div className="flex items-center gap-1.5">
@@ -442,8 +466,66 @@ export function AdminAssignmentsManager({
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {sub.submission_type.toUpperCase()} · {formatDateTime(sub.submitted_at)}
-                      {sub.file_name ? ` · File: ${sub.file_name}` : ""}
                     </div>
+                    {sub.file_name && (
+                      <div className="space-y-2 rounded-lg border border-border bg-elevated/40 p-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground">
+                            <FileText className="h-4 w-4 shrink-0 text-primary" />
+                            <span className="truncate">{sub.file_name}</span>
+                          </div>
+                          {sub.file_url ? (
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {isPdfFile(sub.file_name) && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() =>
+                                    setPreviewPdfId((prev) => (prev === sub.id ? null : sub.id))
+                                  }
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                  {previewPdfId === sub.id ? "Hide Preview" : "Preview"}
+                                </Button>
+                              )}
+                              <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" asChild>
+                                <a href={sub.file_url} target="_blank" rel="noopener noreferrer">
+                                  <ExternalLink className="h-3.5 w-3.5" /> Open
+                                </a>
+                              </Button>
+                              <Button type="button" variant="royal" size="sm" className="h-7 px-2 text-xs" asChild>
+                                <a href={sub.file_url} target="_blank" rel="noopener noreferrer" download={sub.file_name}>
+                                  <Download className="h-3.5 w-3.5" /> Download
+                                </a>
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground">
+                              File link unavailable
+                            </span>
+                          )}
+                        </div>
+                        {sub.file_url && isImageFile(sub.file_name) && (
+                          <a href={sub.file_url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-md border border-border bg-black/20">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={sub.file_url}
+                              alt={sub.file_name}
+                              className="max-h-72 w-full object-contain"
+                            />
+                          </a>
+                        )}
+                        {sub.file_url && isPdfFile(sub.file_name) && previewPdfId === sub.id && (
+                          <iframe
+                            src={sub.file_url}
+                            title={sub.file_name}
+                            className="h-80 w-full rounded-md border border-border bg-white"
+                          />
+                        )}
+                      </div>
+                    )}
                     {sub.text_content && (
                       <p className="rounded-md bg-elevated/50 p-2.5 text-xs text-foreground">
                         {sub.text_content}
