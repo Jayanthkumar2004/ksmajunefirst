@@ -35,7 +35,10 @@ export const metadata: Metadata = {
   description:
     "An industry-focused learning platform combining structured curricula, hands-on engineering projects, timed assessments, coding labs, and mentorship.",
   applicationName: "KS-MA-JUNE-FIRST",
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest.json",
+  other: {
+    "mobile-web-app-capable": "yes",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

@@ -1,4 +1,4 @@
-const CACHE_NAME = "ksma-pwa-v2";
+const CACHE_NAME = "ksma-pwa-v3";
 const PRECACHE_URLS = [
   "/offline.html",
   "/logo.jpg",
@@ -11,7 +11,15 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) =>
+        Promise.allSettled(
+          PRECACHE_URLS.map((url) =>
+            cache.add(url).catch(() => {
+              // Do not fail SW installation if a single optional asset is unreachable.
+            }),
+          ),
+        ),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -48,13 +56,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static immutable assets & icons: cache-first with background refresh.
+  // Static immutable assets & icons: cache-first with network fill.
   const isStaticAsset =
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
     url.pathname === "/logo.jpg" ||
     url.pathname === "/favicon.ico" ||
-    url.pathname === "/manifest.webmanifest";
+    url.pathname === "/manifest.json";
 
   if (isStaticAsset) {
     event.respondWith(
