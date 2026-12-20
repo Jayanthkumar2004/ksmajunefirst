@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import { Inter, Manrope } from "next/font/google";
+import { Toaster } from "sonner";
+import { THEME_INIT_SCRIPT, ThemeProvider } from "@/components/theme/theme-provider";
+import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const manrope = Manrope({
+  subsets: ["latin"],
+  variable: "--font-heading",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: "KS-MA-JUNE-FIRST — Learning & Assessment Platform",
+    template: "%s | KS-MA-JUNE-FIRST",
+  },
+  description:
+    "An industry-focused learning platform combining structured curricula, hands-on engineering projects, timed assessments, coding labs, and mentorship.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" className={`${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-background font-sans text-foreground">
+        <ThemeProvider>
+          {children}
+          <Toaster position="top-right" richColors closeButton />
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

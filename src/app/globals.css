@@ -1,0 +1,163 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* =========================================================================
+   * LIGHT THEME (Default)
+   * Background #F8F9FB · Surface #FFFFFF · Text #17191F · Secondary #687080
+   * Border #E6E8ED · Primary #315C45 · Secondary #537A62
+   * Success #16834A · Warning #D18B26 · Danger #D14343
+   * ========================================================================= */
+  :root {
+    --background: 220 23% 98%;          /* #F8F9FB */
+    --surface: 0 0% 100%;               /* #FFFFFF */
+    --elevated: 220 18% 95%;            /* #F1F3F6 */
+    --card: 0 0% 100%;                  /* #FFFFFF */
+    --card-foreground: 225 15% 11%;     /* #17191F */
+    --popover: 0 0% 100%;               /* #FFFFFF */
+    --popover-foreground: 225 15% 11%;  /* #17191F */
+    --foreground: 225 15% 11%;          /* #17191F */
+    --muted: 220 18% 95%;               /* #F1F3F6 */
+    --muted-foreground: 220 10% 45%;    /* #687080 */
+    --border: 223 16% 91%;              /* #E6E8ED */
+    --input: 223 15% 87%;               /* #DADEE6 */
+    --ring: 148 30% 28%;                /* #315C45 */
+
+    --primary: 148 30% 28%;             /* #315C45 */
+    --primary-hover: 148 32% 23%;       /* #274D39 */
+    --primary-muted: 143 19% 40%;       /* #537A62 */
+    --primary-foreground: 0 0% 100%;
+
+    --accent: 145 20% 94%;              /* soft sage tint */
+    --accent-foreground: 148 30% 24%;
+    --accent-soft: 145 24% 95%;
+    --accent-soft-strong: 145 20% 89%;
+
+    --secondary: 220 18% 95%;
+    --secondary-foreground: 225 15% 18%;
+
+    --success: 148 71% 30%;             /* #16834A */
+    --success-foreground: 0 0% 100%;
+    --warning: 35 69% 48%;              /* #D18B26 */
+    --warning-foreground: 0 0% 100%;
+    --destructive: 0 62% 54%;           /* #D14343 */
+    --destructive-foreground: 0 0% 100%;
+
+    --sidebar: 0 0% 100%;               /* Clean white sidebar in light mode */
+    --sidebar-foreground: 225 15% 18%;
+    --sidebar-border: 223 16% 91%;
+    --sidebar-accent: 145 20% 94%;
+
+    --radius: 0.5rem;
+    color-scheme: light;
+  }
+
+  /* =========================================================================
+   * DARK THEME (Genuinely crafted dark neutrals, not inverted)
+   * Background #101114 · Sidebar #15171B · Surface #1A1D22 · Elevated #22262D
+   * Text #F3F4F6 · Secondary #9CA3AF · Border #30343B
+   * Primary #78A88A · Success #37B878 · Warning #E6A84B · Danger #EF6262
+   * ========================================================================= */
+  .dark {
+    --background: 225 11% 7%;           /* #101114 */
+    --surface: 218 13% 12%;             /* #1A1D22 */
+    --elevated: 218 13% 15%;            /* #22262D */
+    --card: 218 13% 12%;                /* #1A1D22 */
+    --card-foreground: 220 14% 96%;     /* #F3F4F6 */
+    --popover: 218 13% 15%;             /* #22262D */
+    --popover-foreground: 220 14% 96%;
+    --foreground: 220 14% 96%;          /* #F3F4F6 */
+    --muted: 218 13% 16%;               /* #23272E */
+    --muted-foreground: 218 11% 65%;    /* #9CA3AF */
+    --border: 219 11% 21%;              /* #30343B */
+    --input: 219 11% 24%;               /* #363B44 */
+    --ring: 143 22% 56%;                /* #78A88A */
+
+    --primary: 143 22% 56%;             /* #78A88A */
+    --primary-hover: 143 24% 63%;       /* #8AB69B */
+    --primary-muted: 143 18% 46%;       /* #608A70 */
+    --primary-foreground: 225 18% 9%;   /* dark text on sage green for crisp WCAG contrast */
+
+    --accent: 145 14% 19%;
+    --accent-foreground: 143 28% 72%;
+    --accent-soft: 145 15% 15%;
+    --accent-soft-strong: 145 16% 21%;
+
+    --secondary: 218 13% 16%;
+    --secondary-foreground: 220 14% 92%;
+
+    --success: 150 54% 47%;             /* #37B878 */
+    --success-foreground: 225 18% 9%;
+    --warning: 36 75% 60%;              /* #E6A84B */
+    --warning-foreground: 225 18% 9%;
+    --destructive: 0 82% 66%;           /* #EF6262 */
+    --destructive-foreground: 0 0% 100%;
+
+    --sidebar: 220 13% 9%;              /* #15171B */
+    --sidebar-foreground: 220 12% 86%;
+    --sidebar-border: 219 11% 18%;
+    --sidebar-accent: 218 13% 15%;
+
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased transition-colors duration-150;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Minimal scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Subtle tabular numbers for dashboards & leaderboards */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #17191f !important;
+  }
+}
