@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles, Timer } from "lucide-react";
+import { ListChecks, Timer } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -91,7 +91,7 @@ export default async function StudentPracticePage() {
             <CardFooter>
               <Button variant="royal" className="w-full" asChild>
                 <Link href={`/student/practice/${s.id}`}>
-                  <Sparkles className="h-4 w-4" /> Start Practice
+                  <ListChecks className="h-4 w-4" /> Start Practice
                 </Link>
               </Button>
             </CardFooter>

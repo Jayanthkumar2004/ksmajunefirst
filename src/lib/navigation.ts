@@ -6,7 +6,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Instructors & Mentors", href: "/admin/staff", icon: "GraduationCap" },
   { label: "Programs & Courses", href: "/admin/courses", icon: "BookOpen" },
   { label: "Modules & Content", href: "/admin/modules", icon: "Layers" },
-  { label: "Practice Tests", href: "/admin/practice-tests", icon: "Sparkles" },
+  { label: "Practice Tests", href: "/admin/practice-tests", icon: "ListChecks" },
   { label: "Exams & Tests", href: "/admin/exams", icon: "FileText" },
   { label: "Question Bank", href: "/admin/question-bank", icon: "Database" },
   { label: "Coding Challenges", href: "/admin/coding", icon: "Code2" },
@@ -26,7 +26,7 @@ export const ADMIN_NAV: NavItem[] = [
 export const STUDENT_NAV: NavItem[] = [
   { label: "Dashboard", href: "/student", icon: "LayoutDashboard" },
   { label: "My Courses", href: "/student/courses", icon: "BookOpen" },
-  { label: "Practice Center", href: "/student/practice", icon: "Sparkles" },
+  { label: "Practice Center", href: "/student/practice", icon: "ListChecks" },
   { label: "Online Exams", href: "/student/exams", icon: "FileText" },
   { label: "Coding Practice", href: "/student/coding", icon: "Code2" },
   { label: "Assignments", href: "/student/assignments", icon: "ClipboardList" },
