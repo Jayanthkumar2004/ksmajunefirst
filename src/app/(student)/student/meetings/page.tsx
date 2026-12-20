@@ -47,7 +47,9 @@ export default async function StudentMeetingsPage() {
                   </CardTitle>
                   <Badge variant={m.status === "cancelled" ? "destructive" : "success"}>{m.status}</Badge>
                 </div>
-                <CardDescription>{formatDateTime(m.scheduled_start)}</CardDescription>
+                <CardDescription>
+                  {formatDateTime(m.scheduled_start)} → {formatDateTime(m.scheduled_end)}
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {m.description && <p className="text-sm text-muted-foreground">{m.description}</p>}

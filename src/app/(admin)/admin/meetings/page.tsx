@@ -13,7 +13,7 @@ export default async function AdminMeetingsPage() {
     supabase.from("courses").select("*").order("title"),
     supabase
       .from("meetings")
-      .select("id, title, description, scheduled_start, scheduled_end, meeting_url, status")
+      .select("id, course_id, title, description, scheduled_start, scheduled_end, meeting_url, status")
       .order("scheduled_start", { ascending: false }),
   ]);
 
@@ -28,6 +28,7 @@ export default async function AdminMeetingsPage() {
         initialMeetings={
           (meetingsRes.data ?? []) as Array<{
             id: string;
+            course_id: string | null;
             title: string;
             description: string | null;
             scheduled_start: string;

@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -26,6 +27,31 @@ export function getDashboardPathForRoles(roles: UserRole[]): string {
  */
 export const getCurrentSession = cache(async (): Promise<AuthenticatedContext | null> => {
   if (!isSupabaseConfigured()) return null;
+
+  // Fast path: reuse verified auth/profile/roles forwarded by middleware (client headers are stripped there).
+  try {
+    const h = headers();
+    const uid = h.get("x-ks-verified-uid");
+    const email = h.get("x-ks-verified-email");
+    const rolesRaw = h.get("x-ks-verified-roles");
+    const profileB64 = h.get("x-ks-verified-profile");
+    if (uid && rolesRaw && profileB64) {
+      const profile = JSON.parse(
+        Buffer.from(profileB64, "base64").toString("utf8"),
+      ) as Profile;
+      const roles = JSON.parse(rolesRaw) as UserRole[];
+      if (profile?.id === uid && Array.isArray(roles) && roles.length > 0) {
+        return {
+          userId: uid,
+          email: email ?? profile.email,
+          profile,
+          roles,
+        };
+      }
+    }
+  } catch {
+    // Fall through to live Supabase lookup
+  }
 
   const supabase = createSupabaseServerClient();
   const {

@@ -66,12 +66,15 @@ export function QuestionBankManager({
   initialQuestions,
   practiceSets = [],
   exams = [],
+  initialLinkedIds = [],
 }: {
   initialQuestions: QuestionRow[];
   practiceSets?: LinkTargetOption[];
   exams?: LinkTargetOption[];
+  initialLinkedIds?: string[];
 }) {
   const [questions, setQuestions] = useState(initialQuestions);
+  const [linkedIds, setLinkedIds] = useState<Set<string>>(() => new Set(initialLinkedIds));
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [qType, setQType] = useState<QuestionType>("single_mcq");
@@ -229,6 +232,9 @@ export function QuestionBankManager({
         }
 
         await linkQuestionToTargets(supabase, editingId, qMarks, qNeg);
+        if (linkPracticeSetId || linkExamId) {
+          setLinkedIds((prev) => new Set(prev).add(editingId));
+        }
 
         setQuestions((prev) =>
           prev.map((q) =>
@@ -271,6 +277,9 @@ export function QuestionBankManager({
         }
 
         await linkQuestionToTargets(supabase, q.id, qMarks, qNeg);
+        if (linkPracticeSetId || linkExamId) {
+          setLinkedIds((prev) => new Set(prev).add(q.id));
+        }
 
         setQuestions((prev) => [
           { ...(q as QuestionRow), question_options: savedOptions },
@@ -556,6 +565,9 @@ export function QuestionBankManager({
                       {q.difficulty}
                     </Badge>
                     {q.topic && <Badge variant="outline">{q.topic}</Badge>}
+                    <Badge variant={linkedIds.has(q.id) ? "success" : "warning"}>
+                      {linkedIds.has(q.id) ? "Linked to test/exam" : "Unlinked"}
+                    </Badge>
                   </div>
                   <div className="flex items-center gap-1">
                     <Button variant="ghost" size="icon" onClick={() => startEdit(q)} aria-label="Edit question">

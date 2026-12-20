@@ -37,9 +37,16 @@ export function getHomeRouteForRoles(roles: UserRole[]): string {
 }
 
 export async function updateSession(request: NextRequest) {
+  // Always strip internal verified-auth headers from incoming client requests so they can never be spoofed.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-ks-verified-uid");
+  requestHeaders.delete("x-ks-verified-email");
+  requestHeaders.delete("x-ks-verified-roles");
+  requestHeaders.delete("x-ks-verified-profile");
+
   let response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: requestHeaders,
     },
   });
 
@@ -76,7 +83,7 @@ export async function updateSession(request: NextRequest) {
         setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({
-            request: { headers: request.headers },
+            request: { headers: requestHeaders },
           });
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options),
@@ -102,16 +109,27 @@ export async function updateSession(request: NextRequest) {
       supabase.from("user_roles").select("role").eq("user_id", user.id),
       supabase
         .from("profiles")
-        .select("is_active, status, suspension_reason, banned_until")
+        .select(
+          "id, email, full_name, phone, avatar_url, bio, learning_goals, is_active, status, suspension_reason, banned_until, created_at, updated_at",
+        )
         .eq("id", user.id)
         .single(),
     ]);
 
     const prof = profRes.data as {
+      id: string;
+      email: string;
+      full_name: string;
+      phone: string | null;
+      avatar_url: string | null;
+      bio: string | null;
+      learning_goals: string | null;
       is_active?: boolean;
       status?: string;
       suspension_reason?: string | null;
       banned_until?: string | null;
+      created_at: string;
+      updated_at: string;
     } | null;
 
     const isTempExpired =
@@ -145,6 +163,37 @@ export async function updateSession(request: NextRequest) {
       redirectUrl.pathname = getHomeRouteForRoles(effectiveRoles);
       redirectUrl.searchParams.set("unauthorized", "1");
       return NextResponse.redirect(redirectUrl);
+    }
+
+    // Forward already-verified session data to Server Components to avoid repeating
+    // auth.getUser() + profiles + user_roles round-trips on every single navigation.
+    if (prof) {
+      requestHeaders.set("x-ks-verified-uid", user.id);
+      requestHeaders.set("x-ks-verified-email", user.email ?? prof.email);
+      requestHeaders.set("x-ks-verified-roles", JSON.stringify(effectiveRoles));
+      const profileJson = JSON.stringify({
+        id: prof.id,
+        email: prof.email,
+        full_name: prof.full_name,
+        phone: prof.phone,
+        avatar_url: prof.avatar_url,
+        bio: prof.bio,
+        learning_goals: prof.learning_goals,
+        is_active: prof.is_active ?? true,
+        created_at: prof.created_at,
+        updated_at: prof.updated_at,
+      });
+      // Encode safely as UTF-8 base64 (Edge Runtime compatible)
+      const encoded = btoa(
+        Array.from(new TextEncoder().encode(profileJson), (b) => String.fromCharCode(b)).join(""),
+      );
+      requestHeaders.set("x-ks-verified-profile", encoded);
+
+      const cookies = response.cookies.getAll();
+      response = NextResponse.next({ request: { headers: requestHeaders } });
+      for (const c of cookies) {
+        response.cookies.set(c);
+      }
     }
   }
 

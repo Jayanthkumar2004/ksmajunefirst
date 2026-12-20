@@ -14,6 +14,8 @@ export function formatCurrency(amount: number, currency = "INR"): string {
   }).format(amount);
 }
 
+const DEFAULT_TIMEZONE = "Asia/Kolkata";
+
 export function formatDate(date: string | Date | null | undefined): string {
   if (!date) return "—";
   const d = typeof date === "string" ? new Date(date) : date;
@@ -22,6 +24,7 @@ export function formatDate(date: string | Date | null | undefined): string {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: DEFAULT_TIMEZONE,
   }).format(d);
 }
 
@@ -35,6 +38,8 @@ export function formatDateTime(date: string | Date | null | undefined): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hour12: true,
+    timeZone: DEFAULT_TIMEZONE,
   }).format(d);
 }
 

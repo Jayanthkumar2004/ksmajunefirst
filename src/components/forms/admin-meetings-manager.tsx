@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Calendar, ExternalLink, Loader2, Plus } from "lucide-react";
+import { Calendar, ExternalLink, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,14 +13,47 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { formatDateTime } from "@/lib/utils";
 import type { Course } from "@/types/domain";
 
-interface MeetingRow {
+export interface MeetingRow {
   id: string;
+  course_id?: string | null;
   title: string;
   description: string | null;
   scheduled_start: string;
   scheduled_end: string;
   meeting_url: string;
   status: string;
+}
+
+/**
+ * Convert a UTC/ISO timestamp into a `YYYY-MM-DDTHH:mm` string in Asia/Kolkata (IST)
+ * so <input type="datetime-local"> displays the exact IST wall-clock time.
+ */
+function toIstInputValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  const hr = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")}T${hr}:${get("minute")}`;
+}
+
+/**
+ * Parse a `YYYY-MM-DDTHH:mm` string entered in IST (`+05:30`) into an unambiguous UTC ISO string.
+ */
+function istInputToIso(value: string): string {
+  if (!value) return "";
+  if (value.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(value)) {
+    return new Date(value).toISOString();
+  }
+  return new Date(`${value}:00+05:30`).toISOString();
 }
 
 export function AdminMeetingsManager({
@@ -40,9 +74,27 @@ export function AdminMeetingsManager({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Edit modal state
+  const [editing, setEditing] = useState<MeetingRow | null>(null);
+  const [eTitle, setETitle] = useState("");
+  const [eDesc, setEDesc] = useState("");
+  const [eCourseId, setECourseId] = useState("");
+  const [eStart, setEStart] = useState("");
+  const [eEnd, setEEnd] = useState("");
+  const [eUrl, setEUrl] = useState("");
+  const [eStatus, setEStatus] = useState("scheduled");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
   const schedule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !start || !end || !url.trim()) return;
+    const startIso = istInputToIso(start);
+    const endIso = istInputToIso(end);
+    if (new Date(endIso) <= new Date(startIso)) {
+      toast.error("End time must be after start time");
+      return;
+    }
     setBusy(true);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -53,12 +105,12 @@ export function AdminMeetingsManager({
           description: description.trim() || null,
           course_id: courseId || null,
           host_id: hostId,
-          scheduled_start: new Date(start).toISOString(),
-          scheduled_end: new Date(end).toISOString(),
+          scheduled_start: startIso,
+          scheduled_end: endIso,
           meeting_url: url.trim(),
           status: "scheduled",
         })
-        .select("id, title, description, scheduled_start, scheduled_end, meeting_url, status")
+        .select("id, course_id, title, description, scheduled_start, scheduled_end, meeting_url, status")
         .single();
       if (error || !data) {
         toast.error(error?.message || "Could not schedule meeting");
@@ -67,10 +119,78 @@ export function AdminMeetingsManager({
       setMeetings((prev) => [data as MeetingRow, ...prev]);
       setTitle("");
       setDescription("");
+      setStart("");
+      setEnd("");
       setUrl("");
       toast.success("Meeting scheduled");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const openEdit = (m: MeetingRow) => {
+    setEditing(m);
+    setETitle(m.title);
+    setEDesc(m.description ?? "");
+    setECourseId(m.course_id ?? "");
+    setEStart(toIstInputValue(m.scheduled_start));
+    setEEnd(toIstInputValue(m.scheduled_end));
+    setEUrl(m.meeting_url);
+    setEStatus(m.status);
+  };
+
+  const saveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing || !eTitle.trim() || !eStart || !eEnd || !eUrl.trim()) return;
+    const startIso = istInputToIso(eStart);
+    const endIso = istInputToIso(eEnd);
+    if (new Date(endIso) <= new Date(startIso)) {
+      toast.error("End time must be after start time");
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data, error } = await supabase
+        .from("meetings")
+        .update({
+          title: eTitle.trim(),
+          description: eDesc.trim() || null,
+          course_id: eCourseId || null,
+          scheduled_start: startIso,
+          scheduled_end: endIso,
+          meeting_url: eUrl.trim(),
+          status: eStatus,
+        })
+        .eq("id", editing.id)
+        .select("id, course_id, title, description, scheduled_start, scheduled_end, meeting_url, status")
+        .single();
+      if (error || !data) {
+        toast.error(error?.message || "Could not update meeting");
+        return;
+      }
+      setMeetings((prev) => prev.map((m) => (m.id === editing.id ? (data as MeetingRow) : m)));
+      setEditing(null);
+      toast.success("Meeting updated");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDelete = async (m: MeetingRow) => {
+    if (!window.confirm(`Delete meeting "${m.title}"?`)) return;
+    setDeletingId(m.id);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.from("meetings").delete().eq("id", m.id);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      setMeetings((prev) => prev.filter((row) => row.id !== m.id));
+      toast.success("Meeting deleted");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -112,22 +232,111 @@ export function AdminMeetingsManager({
           <Card key={m.id} className="border-royal-100/80">
             <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Calendar className="h-4 w-4 text-royal-600" />
                   <span className="font-heading font-semibold text-royal-950">{m.title}</span>
                   <Badge variant={m.status === "cancelled" ? "destructive" : "success"}>{m.status}</Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">{formatDateTime(m.scheduled_start)} → {formatDateTime(m.scheduled_end)}</p>
               </div>
-              <Button variant="outline" size="sm" asChild>
-                <a href={m.meeting_url} target="_blank" rel="noopener noreferrer">
-                  Join <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button type="button" variant="ghost" size="icon" title="Edit meeting" onClick={() => openEdit(m)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  title="Delete meeting"
+                  disabled={deletingId === m.id}
+                  onClick={() => void handleDelete(m)}
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <a href={m.meeting_url} target="_blank" rel="noopener noreferrer">
+                    Join <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ))}
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-lg">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-4">
+              <CardTitle>Edit Live Meeting</CardTitle>
+              <Button type="button" variant="ghost" size="icon" onClick={() => setEditing(null)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <form onSubmit={saveEdit} className="space-y-3">
+                <div>
+                  <Label className="text-xs">Title *</Label>
+                  <Input required value={eTitle} onChange={(e) => setETitle(e.target.value)} />
+                </div>
+                <div>
+                  <Label className="text-xs">Agenda / notes</Label>
+                  <Textarea value={eDesc} onChange={(e) => setEDesc(e.target.value)} />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label className="text-xs">Course</Label>
+                    <select
+                      className="h-9 w-full rounded-md border border-input bg-surface px-2 text-xs text-foreground"
+                      value={eCourseId}
+                      onChange={(e) => setECourseId(e.target.value)}
+                    >
+                      <option value="">All learners</option>
+                      {courses.map((c) => (
+                        <option key={c.id} value={c.id}>{c.title}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <Label className="text-xs">Status</Label>
+                    <select
+                      className="h-9 w-full rounded-md border border-input bg-surface px-2 text-xs text-foreground"
+                      value={eStatus}
+                      onChange={(e) => setEStatus(e.target.value)}
+                    >
+                      <option value="scheduled">Scheduled</option>
+                      <option value="live">Live</option>
+                      <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label className="text-xs">Start (IST)</Label>
+                    <Input type="datetime-local" required value={eStart} onChange={(e) => setEStart(e.target.value)} />
+                  </div>
+                  <div>
+                    <Label className="text-xs">End (IST)</Label>
+                    <Input type="datetime-local" required value={eEnd} onChange={(e) => setEEnd(e.target.value)} />
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-xs">Meeting URL *</Label>
+                  <Input type="url" required value={eUrl} onChange={(e) => setEUrl(e.target.value)} />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
+                  <Button type="submit" variant="royal" disabled={savingEdit}>
+                    {savingEdit && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Save Changes
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

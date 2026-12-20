@@ -12,7 +12,7 @@ export default async function AdminQuestionBankPage() {
   await requireRole(["super_admin", "admin", "instructor"]);
   const supabase = createSupabaseServerClient();
 
-  const [qRes, psRes, exRes] = await Promise.all([
+  const [qRes, psRes, exRes, eqRes] = await Promise.all([
     supabase
       .from("questions")
       .select(
@@ -20,9 +20,18 @@ export default async function AdminQuestionBankPage() {
       )
       .order("created_at", { ascending: false })
       .limit(100),
-    supabase.from("practice_sets").select("id, title").order("created_at", { ascending: false }),
+    supabase.from("practice_sets").select("id, title, question_ids").order("created_at", { ascending: false }),
     supabase.from("exams").select("id, title").order("created_at", { ascending: false }),
+    supabase.from("exam_questions").select("question_id"),
   ]);
+
+  const linkedIds = new Set<string>();
+  for (const ps of (psRes.data ?? []) as Array<{ question_ids: string[] | null }>) {
+    for (const qid of ps.question_ids ?? []) linkedIds.add(qid);
+  }
+  for (const eq of (eqRes.data ?? []) as Array<{ question_id: string }>) {
+    linkedIds.add(eq.question_id);
+  }
 
   return (
     <div className="space-y-6">
@@ -36,6 +45,7 @@ export default async function AdminQuestionBankPage() {
         initialQuestions={(qRes.data ?? []) as unknown as QuestionRow[]}
         practiceSets={(psRes.data ?? []) as LinkTargetOption[]}
         exams={(exRes.data ?? []) as LinkTargetOption[]}
+        initialLinkedIds={Array.from(linkedIds)}
       />
     </div>
   );
