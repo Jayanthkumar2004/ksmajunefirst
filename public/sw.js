@@ -1,6 +1,7 @@
-const CACHE_NAME = "ksma-pwa-v1";
+const CACHE_NAME = "ksma-pwa-v2";
 const PRECACHE_URLS = [
   "/offline.html",
+  "/logo.jpg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/apple-touch-icon.png",
@@ -51,6 +52,7 @@ self.addEventListener("fetch", (event) => {
   const isStaticAsset =
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
+    url.pathname === "/logo.jpg" ||
     url.pathname === "/favicon.ico" ||
     url.pathname === "/manifest.webmanifest";
 

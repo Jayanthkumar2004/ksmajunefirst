@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { CheckCircle2, GraduationCap, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -83,8 +83,9 @@ export default function RegisterPage() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md shadow-card">
         <CardHeader className="space-y-2 text-center">
-          <Link href="/" className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-600 text-white shadow-sm">
-            <GraduationCap className="h-6 w-6" />
+          <Link href="/" className="mx-auto flex h-12 w-16 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-black shadow-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.jpg" alt="KS-MA-JUNE-FIRST" className="h-full w-full object-contain" />
           </Link>
           <CardTitle className="text-2xl text-royal-950">Create Student Account</CardTitle>
           <CardDescription>
