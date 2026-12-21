@@ -178,6 +178,9 @@ export function DashboardShell({
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
+              onMouseEnter={() => router.prefetch(item.href)}
+              onFocus={() => router.prefetch(item.href)}
               onClick={() => setMobileOpen(false)}
               title={collapsed && !isMobile ? item.label : undefined}
               className={cn(

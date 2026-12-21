@@ -29,6 +29,53 @@ const ROLE_PREFIX_MAP: Array<{ prefix: string; allowed: UserRole[] }> = [
   { prefix: "/student", allowed: ["super_admin", "admin", "student"] },
 ];
 
+interface CachedSessionEntry {
+  uid: string;
+  email: string;
+  roles: UserRole[];
+  profileB64: string;
+  isBlocked: boolean;
+  suspensionReason: string | null;
+  bannedUntil: string | null;
+  expiresAt: number;
+}
+
+const SESSION_CACHE_TTL_MS = 20_000;
+const SESSION_CACHE_MAX = 250;
+const sessionCache = new Map<string, CachedSessionEntry>();
+
+function buildAuthCookieKey(request: NextRequest): string {
+  const sbCookies = request.cookies
+    .getAll()
+    .filter((c) => c.name.startsWith("sb-"))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (sbCookies.length === 0) return "";
+  return sbCookies.map((c) => `${c.name}=${c.value}`).join(";");
+}
+
+function getCachedSession(key: string): CachedSessionEntry | null {
+  if (!key) return null;
+  const hit = sessionCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    sessionCache.delete(key);
+    return null;
+  }
+  return hit;
+}
+
+function setCachedSession(key: string, entry: Omit<CachedSessionEntry, "expiresAt">): void {
+  if (!key) return;
+  if (sessionCache.size >= SESSION_CACHE_MAX) {
+    const oldestKey = sessionCache.keys().next().value;
+    if (oldestKey) sessionCache.delete(oldestKey);
+  }
+  sessionCache.set(key, {
+    ...entry,
+    expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+  });
+}
+
 export function getHomeRouteForRoles(roles: UserRole[]): string {
   if (roles.includes("super_admin") || roles.includes("admin")) return "/admin";
   if (roles.includes("instructor")) return "/instructor";
@@ -65,11 +112,41 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Skip remote Supabase auth.getUser() on public/non-protected routes when no auth cookie is present.
-  const hasAuthCookie = request.cookies
-    .getAll()
-    .some((cookie) => cookie.name.startsWith("sb-"));
+  const authCookieKey = buildAuthCookieKey(request);
+  const hasAuthCookie = authCookieKey.length > 0;
   if (!matchedGuard && !hasAuthCookie) {
     return response;
+  }
+
+  // Fast path: reuse verified auth/roles/profile snapshot for the exact same session cookie
+  // on GET page navigations (20s TTL) so sidebar switching doesn't repeat 2 remote round-trips.
+  const isPageGet =
+    request.method === "GET" &&
+    !pathname.startsWith("/api/") &&
+    !pathname.startsWith("/auth/");
+  if (matchedGuard && hasAuthCookie && isPageGet) {
+    const cached = getCachedSession(authCookieKey);
+    if (cached) {
+      if (cached.isBlocked) {
+        const suspendedUrl = request.nextUrl.clone();
+        suspendedUrl.pathname = "/suspended";
+        if (cached.suspensionReason) suspendedUrl.searchParams.set("reason", cached.suspensionReason);
+        if (cached.bannedUntil) suspendedUrl.searchParams.set("until", cached.bannedUntil);
+        return NextResponse.redirect(suspendedUrl);
+      }
+      const hasAccess = matchedGuard.allowed.some((r) => cached.roles.includes(r));
+      if (!hasAccess) {
+        const redirectUrl = request.nextUrl.clone();
+        redirectUrl.pathname = getHomeRouteForRoles(cached.roles);
+        redirectUrl.searchParams.set("unauthorized", "1");
+        return NextResponse.redirect(redirectUrl);
+      }
+      requestHeaders.set("x-ks-verified-uid", cached.uid);
+      requestHeaders.set("x-ks-verified-email", cached.email);
+      requestHeaders.set("x-ks-verified-roles", JSON.stringify(cached.roles));
+      requestHeaders.set("x-ks-verified-profile", cached.profileB64);
+      return NextResponse.next({ request: { headers: requestHeaders } });
+    }
   }
 
   const supabase = createServerClient(
@@ -190,6 +267,18 @@ export async function updateSession(request: NextRequest) {
       requestHeaders.set("x-ks-verified-profile", encoded);
 
       const cookies = response.cookies.getAll();
+      if (isPageGet && hasAuthCookie && cookies.length === 0) {
+        setCachedSession(authCookieKey, {
+          uid: user.id,
+          email: user.email ?? prof.email,
+          roles: effectiveRoles,
+          profileB64: encoded,
+          isBlocked: false,
+          suspensionReason: prof.suspension_reason ?? null,
+          bannedUntil: prof.banned_until ?? null,
+        });
+      }
+
       response = NextResponse.next({ request: { headers: requestHeaders } });
       for (const c of cookies) {
         response.cookies.set(c);

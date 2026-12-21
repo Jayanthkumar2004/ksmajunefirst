@@ -21,8 +21,8 @@ const nextConfig = {
       "@radix-ui/react-tooltip",
     ],
     staleTimes: {
-      dynamic: 30,
-      static: 180,
+      dynamic: 120,
+      static: 300,
     },
   },
   onDemandEntries: {
