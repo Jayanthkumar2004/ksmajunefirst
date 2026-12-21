@@ -1,20 +1,27 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  ArrowUpRight,
+  Brain,
+  Calendar,
   Check,
+  CheckCircle2,
   ChevronRight,
   Code2,
-  Database,
-  FileCheck2,
-  MessageSquare,
+  Layers,
+  Link2,
+  Presentation,
+  Rocket,
+  XCircle,
 } from "lucide-react";
 import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import {
+  LearningPyramid,
+  WithConnectivityGraphic,
+  WithoutConnectivityGraphic,
+} from "@/components/public/landing-visuals";
 import { getPublicSupabaseEnv, isSupabaseConfigured } from "@/lib/env";
-import { formatCurrency } from "@/lib/utils";
 import type { Program } from "@/types/domain";
 
 export const revalidate = 60;
@@ -38,43 +45,135 @@ const getCachedPublishedPrograms = unstable_cache(
   { revalidate: 60 },
 );
 
-async function fetchPublishedPrograms(): Promise<{ programs: Program[]; configured: boolean }> {
-  if (!isSupabaseConfigured()) {
-    return { programs: [], configured: false };
-  }
+async function fetchPublishedPrograms(): Promise<Program[]> {
+  if (!isSupabaseConfigured()) return [];
   try {
-    const programs = await getCachedPublishedPrograms();
-    return { programs, configured: true };
+    return await getCachedPublishedPrograms();
   } catch {
-    return { programs: [], configured: true };
+    return [];
   }
 }
 
-const METHODOLOGY = [
+const LEVELS = [
   {
-    icon: FileCheck2,
-    title: "Structured Weekly Progression",
-    description:
-      "Every 90-day level follows a disciplined cadence of core lessons, guided practice sprints, and timed diagnostic exams.",
+    key: "foundation",
+    icon: Layers,
+    titleLines: ["FOUNDATION", "LEVEL"],
+    days: "30 Days",
+    badge: "FREE",
+    badgeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+    tagline: "Build strong fundamentals and begin your AI learning journey.",
+    items: [
+      "Aptitude & Reasoning",
+      "Communication Skills",
+      "Basic Programming",
+      "DSA Fundamentals",
+      "AI Fundamentals",
+      "NLP & AI Technology Connectivity",
+      "Guided Mini AI Project",
+    ],
   },
+  {
+    key: "intermediate",
+    icon: Code2,
+    titleLines: ["INTERMEDIATE", "LEVEL"],
+    days: "60 Days",
+    badge: "PREMIUM",
+    badgeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+    tagline: "Build, connect, and apply skills in complete real-world projects.",
+    items: [
+      "Frontend Development",
+      "Backend Development",
+      "SQL & Database Connectivity",
+      "API Integration",
+      "AI / LLM / RAG Integration",
+      "Git & Collaboration",
+      "Full-Stack AI Project",
+      "Testing & Deployment",
+    ],
+  },
+  {
+    key: "advanced",
+    icon: Rocket,
+    titleLines: ["ADVANCED", "LEVEL"],
+    days: "90 Days",
+    badge: "PREMIUM",
+    badgeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+    tagline: "Design and build scalable, industry-oriented AI-powered systems.",
+    items: [
+      "Advanced System Design",
+      "Full-Stack Architecture",
+      "Advanced AI / ML / GenAI",
+      "AI Agents & Automation",
+      "Microservices",
+      "Cloud & DevOps",
+      "Security & Performance",
+      "Industry-Level Capstone Project",
+      "Career & Portfolio Preparation",
+    ],
+  },
+];
+
+const METHODOLOGY_TOP = [
+  {
+    icon: Link2,
+    title: "Connectivity",
+    description: "Understand how concepts, tools, and technologies work together.",
+    cardClass:
+      "border-orange-200/80 bg-orange-50/80 dark:border-orange-500/30 dark:bg-orange-950/25",
+    iconClass: "text-orange-500 dark:text-orange-400",
+  },
+  {
+    icon: Brain,
+    title: "Mind Map",
+    description: "Organize, connect, and remember concepts visually.",
+    cardClass:
+      "border-purple-200/80 bg-purple-50/80 dark:border-purple-500/30 dark:bg-purple-950/25",
+    iconClass: "text-purple-500 dark:text-purple-400",
+  },
+  {
+    icon: Presentation,
+    title: "Visual Representation",
+    description: "Learn faster with diagrams, flows, and real-world visuals.",
+    cardClass:
+      "border-amber-200/80 bg-amber-50/80 dark:border-amber-500/30 dark:bg-amber-950/25",
+    iconClass: "text-amber-500 dark:text-amber-400",
+  },
+];
+
+const METHODOLOGY_BOTTOM = [
   {
     icon: Code2,
-    title: "Isolated Coding & Assessment Engine",
-    description:
-      "Write Python, Java, C, C++, and JavaScript inside a distraction-free workspace evaluated against hidden server-side test suites.",
+    title: "Real-Life Working Application",
+    description: "Apply what you learn through hands-on, real-world use cases.",
+    cardClass:
+      "border-sky-200/80 bg-sky-50/80 dark:border-sky-500/30 dark:bg-sky-950/25",
+    iconClass: "text-sky-600 dark:text-sky-400",
   },
   {
-    icon: Database,
-    title: "Measurable Skill Telemetry",
-    description:
-      "Topic-level accuracy, attempt history, and weak-area detection replace guesswork with clear, objective learning data.",
+    icon: Layers,
+    title: "Practical Knowledge",
+    description: "Build skills with guided practice, projects, and implementation.",
+    cardClass:
+      "border-emerald-200/80 bg-emerald-50/80 dark:border-emerald-500/30 dark:bg-emerald-950/25",
+    iconClass: "text-emerald-600 dark:text-emerald-400",
   },
-  {
-    icon: MessageSquare,
-    title: "Accountable Mentorship",
-    description:
-      "Assigned mentors review progress trends, highlight focus areas, and host scheduled doubt-clearing sessions.",
-  },
+];
+
+const WITHOUT_CONNECTIVITY = [
+  "Learn tools separately",
+  "Hard to apply in real projects",
+  "Confusion in choosing the right flow",
+  "Slower problem-solving",
+  "Limited real-world understanding",
+];
+
+const WITH_CONNECTIVITY = [
+  "Learn how technologies connect and work together",
+  "Build end-to-end, real-world projects",
+  "Clear doubts with practical implementation",
+  "Develop strong problem-solving & logical flow",
+  "Gain industry-ready, real-world experience.",
 ];
 
 const JOURNEY = [
@@ -87,11 +186,11 @@ const JOURNEY = [
 const FAQS = [
   {
     q: "Is the Foundation Level completely free?",
-    a: "Yes. The 90-day Foundation Level covering Aptitude, Communication, Python, DSA Basics, and AI Fundamentals is free for enrolled learners.",
+    a: "Yes. The Foundation Level covering Aptitude & Reasoning, Communication Skills, Basic Programming, DSA Fundamentals, AI Fundamentals, and NLP connectivity is free for enrolled learners.",
   },
   {
     q: "How are coding and SQL submissions evaluated?",
-    a: "Coding submissions execute in an isolated Judge0-compatible sandbox outside the application server. Hidden test cases remain strictly server-side and are never sent to the browser. SQL challenges never execute against the production database.",
+    a: "Coding submissions execute in an isolated sandbox outside the application server. Hidden test cases remain strictly server-side and are never sent to the browser. SQL challenges never execute against the production database.",
   },
   {
     q: "How does examination integrity work?",
@@ -104,31 +203,38 @@ const FAQS = [
 ];
 
 export default async function LandingPage() {
-  const { programs, configured } = await fetchPublishedPrograms();
+  const dbPrograms = await fetchPublishedPrograms();
+
+  const resolveSlug = (key: string) => {
+    const match = dbPrograms.find((p) => p.slug?.toLowerCase().includes(key));
+    return match?.slug ?? key;
+  };
 
   return (
     <div className="bg-background text-foreground">
-      {/* HERO — Editorial, restrained, calm */}
+      {/* 1. HERO SECTION */}
       <section className="border-b border-border">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-24">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-20">
           <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted-foreground">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Structured Engineering & Assessment Platform
+              Structured Engineering &amp; Assessment Platform
             </div>
 
-            <h1 className="font-heading text-3xl font-semibold leading-[1.15] tracking-tight text-foreground sm:text-5xl">
-              Learn practical skills.
+            <h1 className="font-heading text-3xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-5xl">
+              Grow just 1% every day —
               <br />
-              Build real systems.
+              your skills will shape your
               <br />
-              <span className="text-primary">Prove your readiness.</span>
+              <span className="text-primary">success, step by step.</span>
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-muted-foreground">
-              KS-MA-JUNE-FIRST brings structured 90-day tracks, timed examinations,
-              isolated coding and SQL labs, and mentor-led progress tracking into one
-              calm, dependable learning environment.
+              KS-MA-JUNE-FIRST brings structured level-wise building for your growth
+              analysis and helps you build practical skills, understand technology
+              connectivity, clear your doubts, identify your weak areas, and transform
+              your knowledge into real-world solutions. With dedication, consistency,
+              and passion, turn your learning into innovation and your ideas into reality.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -144,85 +250,81 @@ export default async function LandingPage() {
             </div>
           </div>
 
-          {/* Right column: Calm product interface preview (not loud gradient cards) */}
           <div className="lg:col-span-5">
-            <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
-              <div className="flex items-center justify-between border-b border-border bg-elevated/60 px-4 py-2.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-border" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-border" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-border" />
-                </div>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  curriculum / overview
-                </span>
-              </div>
-              <div className="divide-y divide-border text-sm">
-                {[
-                  { label: "Foundation Level", meta: "90 Days · Free", status: "Open" },
-                  { label: "Intermediate Level", meta: "90 Days · Applied Projects", status: "Cohort" },
-                  { label: "Advanced Level", meta: "90 Days · System Design & GenAI", status: "Cohort" },
-                ].map((row) => (
-                  <div key={row.label} className="flex items-center justify-between px-5 py-4">
-                    <div>
-                      <div className="font-medium text-foreground">{row.label}</div>
-                      <div className="mt-0.5 text-xs text-muted-foreground">{row.meta}</div>
-                    </div>
-                    <Badge variant="outline">{row.status}</Badge>
-                  </div>
-                ))}
-                <div className="grid grid-cols-3 divide-x divide-border bg-elevated/30 text-center">
-                  <div className="py-3.5">
-                    <div className="font-heading text-lg font-semibold text-foreground tabular-nums">12</div>
-                    <div className="text-[11px] text-muted-foreground">Question Types</div>
-                  </div>
-                  <div className="py-3.5">
-                    <div className="font-heading text-lg font-semibold text-foreground tabular-nums">5</div>
-                    <div className="text-[11px] text-muted-foreground">Languages</div>
-                  </div>
-                  <div className="py-3.5">
-                    <div className="font-heading text-lg font-semibold text-foreground tabular-nums">270</div>
-                    <div className="text-[11px] text-muted-foreground">Track Days</div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <LearningPyramid />
           </div>
         </div>
       </section>
 
-      {/* METHODOLOGY — Split editorial layout (not identical card grid) */}
-      <section id="features" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-        <div className="grid gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-              Methodology
+      {/* 2. PROGRAMS — Three progressive learning levels */}
+      <section id="programs" className="border-b border-border bg-surface/60 py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-10">
+            <p className="text-xs font-bold uppercase tracking-wider text-primary">
+              Programs
             </p>
-            <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              Built for measurable mastery, not passive video watching.
+            <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+              Three progressive learning levels
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Every module pairs clear instruction with hands-on verification so learners,
-              mentors, and administrators share an accurate view of progress.
-            </p>
+            <div className="mt-3 h-1 w-12 rounded-full bg-primary" />
           </div>
 
-          <div className="divide-y divide-border border-y border-border lg:col-span-8">
-            {METHODOLOGY.map((item) => {
-              const Icon = item.icon;
+          <div className="grid gap-6 lg:grid-cols-3">
+            {LEVELS.map((level) => {
+              const Icon = level.icon;
               return (
-                <div key={item.title} className="flex gap-4 py-6">
-                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-primary">
-                    <Icon className="h-4 w-4" strokeWidth={1.75} />
+                <div
+                  key={level.key}
+                  className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-shadow hover:shadow-card"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-primary">
+                        <Icon className="h-6 w-6" strokeWidth={1.8} />
+                      </div>
+                      <div className="h-10 w-px bg-border" />
+                      <h3 className="font-heading text-base font-extrabold leading-tight tracking-tight text-foreground">
+                        {level.titleLines[0]}
+                        <br />
+                        {level.titleLines[1]}
+                      </h3>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                        <Calendar className="h-3.5 w-3.5" />
+                        {level.days}
+                      </span>
+                      <span
+                        className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${level.badgeClass}`}
+                      >
+                        {level.badge}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-heading text-base font-semibold text-foreground">
-                      {item.title}
-                    </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      {item.description}
-                    </p>
+
+                  <div className="mt-5 rounded-xl bg-emerald-500/[0.08] px-4 py-3 text-sm leading-snug text-foreground/85 dark:bg-emerald-500/10">
+                    {level.tagline}
                   </div>
+
+                  <ul className="mt-5 flex-1 space-y-2.5 text-sm text-foreground/90">
+                    {level.items.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <Check
+                          className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                          strokeWidth={2.5}
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <Button className="mt-7 w-full justify-center gap-2 rounded-lg" size="lg" asChild>
+                    <Link href={`/register?program=${resolveSlug(level.key)}`}>
+                      <span>Explore Level</span>
+                      <ArrowRight className="h-4 w-4" strokeWidth={1.85} />
+                    </Link>
+                  </Button>
                 </div>
               );
             })}
@@ -230,87 +332,170 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* PROGRAMS — Dynamically loaded editorial pricing/track layout */}
-      <section id="programs" className="border-y border-border bg-surface py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Programs
-              </p>
-              <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Three progressive 90-day tracks
-              </h2>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Published directly from the live curriculum catalog.
+      {/* 3. METHODOLOGY — A Practical & Connected Learning Approach */}
+      <section id="features" className="border-b border-border py-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+          <div className="space-y-5 lg:col-span-4">
+            <span className="inline-flex rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary">
+              Methodology
+            </span>
+            <h2 className="font-heading text-3xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-4xl">
+              A Practical &amp; Connected{" "}
+              <span className="text-primary">Learning Approach</span>
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+              Learn with connectivity, visualize concepts, apply in real-life projects,
+              gain practical knowledge, and clear every confusion — while we focus on
+              your weak areas to build the right skills.
             </p>
+            <Button size="lg" asChild>
+              <Link href="#connectivity">
+                Explore Our Approach
+                <ArrowRight className="h-4 w-4" strokeWidth={1.85} />
+              </Link>
+            </Button>
           </div>
 
-          {!configured ? (
-            <div className="mt-8 rounded-lg border border-warning/30 bg-warning/10 p-5 text-sm text-foreground">
-              <strong className="font-semibold">Database not connected yet.</strong>{" "}
-              <span className="text-muted-foreground">
-                Add your Supabase URL and keys to <code className="font-mono text-xs">.env.local</code>,
-                run migrations <code className="font-mono text-xs">0001–0009</code>, and execute{" "}
-                <code className="font-mono text-xs">supabase/seed.sql</code> to load live programs here.
-              </span>
-            </div>
-          ) : programs.length === 0 ? (
-            <div className="mt-8 rounded-lg border border-dashed border-border bg-background p-10 text-center text-sm text-muted-foreground">
-              No published programs found in the database yet.
-            </div>
-          ) : (
-            <div className="mt-10 grid divide-y divide-border overflow-hidden rounded-xl border border-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-              {programs.map((program) => (
-                <div key={program.id} className="flex flex-col bg-background p-7">
-                  <div className="flex items-center justify-between">
-                    <Badge variant={program.tier === "free" ? "success" : "forest"}>
-                      {program.tier === "free" ? "Free" : "Premium"}
-                    </Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {program.duration_days} Days
-                    </span>
-                  </div>
-
-                  <h3 className="mt-5 font-heading text-lg font-semibold text-foreground">
-                    {program.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm text-muted-foreground">
-                    {program.tagline || program.description}
-                  </p>
-
-                  <div className="mt-6 border-y border-border py-4 font-heading text-2xl font-semibold text-foreground tabular-nums">
-                    {formatCurrency(program.price_inr)}
-                  </div>
-
-                  <ul className="mt-5 flex-1 space-y-2.5 text-sm text-foreground/90">
-                    {(program.highlights ?? []).map((item) => (
-                      <li key={item} className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={2} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <Button
-                    variant={program.tier === "free" ? "outline" : "default"}
-                    className="mt-7 w-full justify-between"
-                    asChild
+          <div className="lg:col-span-8">
+            <div className="grid gap-4 sm:grid-cols-3">
+              {METHODOLOGY_TOP.map((card) => {
+                const Icon = card.icon;
+                return (
+                  <div
+                    key={card.title}
+                    className={`rounded-2xl border p-5 shadow-sm ${card.cardClass}`}
                   >
-                    <Link href={`/register?program=${program.slug}`}>
-                      <span>Enroll in track</span>
-                      <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
-                    </Link>
-                  </Button>
-                </div>
-              ))}
+                    <div className="flex items-start gap-2.5">
+                      <Icon className={`mt-0.5 h-7 w-7 shrink-0 ${card.iconClass}`} strokeWidth={2} />
+                      <h3 className="font-heading text-base font-bold leading-tight text-foreground">
+                        {card.title}
+                      </h3>
+                    </div>
+                    <p className="mt-2.5 text-xs leading-relaxed text-foreground/80">
+                      {card.description}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
-          )}
+
+            <div className="mx-auto mt-4 grid max-w-2xl gap-4 sm:grid-cols-2">
+              {METHODOLOGY_BOTTOM.map((card) => {
+                const Icon = card.icon;
+                return (
+                  <div
+                    key={card.title}
+                    className={`rounded-2xl border p-5 shadow-sm ${card.cardClass}`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <Icon className={`mt-0.5 h-7 w-7 shrink-0 ${card.iconClass}`} strokeWidth={2} />
+                      <h3 className="font-heading text-base font-bold leading-tight text-foreground">
+                        {card.title}
+                      </h3>
+                    </div>
+                    <p className="mt-2.5 text-xs leading-relaxed text-foreground/80">
+                      {card.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Connector lines converging into Clear Confusions + Clear Doubts pill */}
+            <div className="flex flex-col items-center pt-1">
+              <svg
+                viewBox="0 0 600 42"
+                className="h-9 w-full max-w-[540px] text-primary/60"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path d="M 30 0 V 18 Q 30 28 46 28 H 284 Q 300 28 300 42" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M 570 0 V 18 Q 570 28 554 28 H 316 Q 300 28 300 42" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M 300 0 V 42" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+              <div className="inline-flex flex-wrap items-center justify-center gap-3 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-md">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-primary">
+                  <Check className="h-4 w-4" strokeWidth={3} />
+                </span>
+                <span>Clear Confusions</span>
+                <span className="opacity-80">+</span>
+                <span>Clear Doubts</span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* LEARNING JOURNEY — Clean horizontal timeline */}
+      {/* 4. SKILLS WITHOUT vs WITH CONNECTIVITY */}
+      <section id="connectivity" className="border-b border-border bg-surface/40 py-20">
+        <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
+          {/* Without Connectivity */}
+          <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="space-y-3">
+                <h3 className="font-heading text-2xl font-extrabold leading-tight tracking-tight text-foreground sm:text-3xl">
+                  Skills
+                  <br />
+                  <span className="text-muted-foreground">Without</span>
+                  <br />
+                  <span className="text-muted-foreground">Connectivity</span>
+                </h3>
+                <div className="h-1 w-14 rounded-full bg-muted-foreground/50" />
+                <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+                  Learn individual skills, but struggle to see how they work together.
+                </p>
+              </div>
+              <WithoutConnectivityGraphic />
+            </div>
+
+            <ul className="mt-6 space-y-2.5">
+              {WITHOUT_CONNECTIVITY.map((item) => (
+                <li
+                  key={item}
+                  className="flex items-center gap-3 rounded-xl bg-elevated/70 px-4 py-2.5 text-sm font-medium text-foreground/90"
+                >
+                  <XCircle className="h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={2} />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* With Connectivity */}
+          <div className="flex flex-col rounded-2xl border-2 border-emerald-500/60 bg-surface p-6 shadow-sm sm:p-8">
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="space-y-3">
+                <h3 className="font-heading text-2xl font-extrabold leading-tight tracking-tight text-foreground sm:text-3xl">
+                  Skills
+                  <br />
+                  <span className="text-emerald-700 dark:text-emerald-400">With</span>
+                  <br />
+                  <span className="text-emerald-700 dark:text-emerald-400">Connectivity</span>
+                </h3>
+                <div className="h-1 w-14 rounded-full bg-emerald-500" />
+                <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+                  Learn skills in a connected way, work with real projects, and build complete solutions.
+                </p>
+              </div>
+              <WithConnectivityGraphic />
+            </div>
+
+            <ul className="mt-6 space-y-2.5">
+              {WITH_CONNECTIVITY.map((item) => (
+                <li
+                  key={item}
+                  className="flex items-center gap-3 rounded-xl bg-emerald-500/[0.08] px-4 py-2.5 text-sm font-medium text-foreground dark:bg-emerald-500/10"
+                >
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={2.2} />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. LEARNING JOURNEY */}
       <section id="journey" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
           How It Works
@@ -330,7 +515,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* FAQ */}
+      {/* 6. FAQ */}
       <section id="faqs" className="border-t border-border bg-surface py-20">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
           <div className="mb-10">
@@ -354,7 +539,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* CLOSING CTA */}
+      {/* 7. CLOSING CTA */}
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-border bg-surface p-8 sm:p-12 md:flex-row md:items-center">
           <div className="max-w-xl space-y-2">
