@@ -13,13 +13,16 @@ const updateSettingSchema = z.object({
 });
 
 export async function PATCH(request: NextRequest) {
-  const auth = await requireApiRoles(["super_admin"]);
-  if ("response" in auth) return auth.response;
-
-  const parsed = updateSettingSchema.safeParse(await request.json().catch(() => null));
+  const rawBody = await request.json().catch(() => null);
+  const parsed = updateSettingSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid payload" }, { status: 400 });
   }
+
+  const isLandingKey =
+    parsed.data.key === "landing_faqs" || parsed.data.key === "landing_levels";
+  const auth = await requireApiRoles(isLandingKey ? ["super_admin", "admin"] : ["super_admin"]);
+  if ("response" in auth) return auth.response;
 
   const admin = createSupabaseAdminClient();
   const { data: prev } = await admin.from("platform_settings").select("*").eq("key", parsed.data.key).single();

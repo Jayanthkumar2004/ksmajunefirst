@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Archive, CheckCircle2, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Archive, CheckCircle2, FolderOpen, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -233,7 +234,12 @@ export function CoursesManager({
                   <span>Capacity: {course.enrollment_capacity ?? "Unlimited"}</span>
                 </div>
               </div>
-              <div className="flex shrink-0 flex-wrap gap-1.5">
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                <Button size="sm" variant="outline" asChild>
+                  <Link href={`/admin/modules?courseId=${course.id}`}>
+                    <FolderOpen className="h-3.5 w-3.5 text-primary" /> Manage Content
+                  </Link>
+                </Button>
                 <Button size="icon" variant="ghost" title="Edit course" onClick={() => openEdit(course)}>
                   <Pencil className="h-4 w-4" />
                 </Button>

@@ -70,9 +70,6 @@ export function PublicHeader() {
           <Link href="/#features" className="transition-colors hover:text-foreground">
             Methodology
           </Link>
-          <Link href="/#journey" className="transition-colors hover:text-foreground">
-            Journey
-          </Link>
           <Link href="/#faqs" className="transition-colors hover:text-foreground">
             FAQ
           </Link>
@@ -107,7 +104,6 @@ export function PublicHeader() {
             <Link href="/" onClick={() => setMobileOpen(false)}>Home</Link>
             <Link href="/#programs" onClick={() => setMobileOpen(false)}>Programs</Link>
             <Link href="/#features" onClick={() => setMobileOpen(false)}>Methodology</Link>
-            <Link href="/#journey" onClick={() => setMobileOpen(false)}>Journey</Link>
             <Link href="/#faqs" onClick={() => setMobileOpen(false)}>FAQ</Link>
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-3">
               <Button variant="outline" size="sm" asChild>

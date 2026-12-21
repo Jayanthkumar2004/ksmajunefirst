@@ -30,7 +30,6 @@ export function PublicFooter() {
           </h4>
           <ul className="space-y-2 text-xs text-muted-foreground">
             <li><Link href="/#features" className="hover:text-foreground">Methodology</Link></li>
-            <li><Link href="/#journey" className="hover:text-foreground">Learning Journey</Link></li>
             <li><Link href="/#faqs" className="hover:text-foreground">FAQ</Link></li>
             <li><Link href="/login" className="hover:text-foreground">Portal Login</Link></li>
           </ul>

@@ -21,36 +21,83 @@ import {
   WithConnectivityGraphic,
   WithoutConnectivityGraphic,
 } from "@/components/public/landing-visuals";
-import { getPublicSupabaseEnv, isSupabaseConfigured } from "@/lib/env";
+import {
+  DEFAULT_FAQS,
+  DEFAULT_LEVELS_CONFIG,
+  type FaqItem,
+  type LandingLevelsConfig,
+} from "@/lib/landing-defaults";
+import { getPublicSupabaseEnv, isSupabaseAdminConfigured, isSupabaseConfigured } from "@/lib/env";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Program } from "@/types/domain";
 
 export const revalidate = 60;
 
-const getCachedPublishedPrograms = unstable_cache(
-  async (): Promise<Program[]> => {
+const getCachedLandingData = unstable_cache(
+  async (): Promise<{
+    programs: Program[];
+    faqs: FaqItem[];
+    levels: LandingLevelsConfig;
+  }> => {
     const { url, anonKey } = getPublicSupabaseEnv();
     const supabase = createClient(url, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data, error } = await supabase
+
+    const progPromise = supabase
       .from("programs")
       .select("*")
       .eq("is_published", true)
       .order("sort_order", { ascending: true });
 
-    if (error) return [];
-    return (data ?? []) as Program[];
+    const settingsPromise = isSupabaseAdminConfigured()
+      ? createSupabaseAdminClient()
+          .from("platform_settings")
+          .select("key, value")
+          .in("key", ["landing_faqs", "landing_levels"])
+      : Promise.resolve({ data: [] as Array<{ key: string; value: Record<string, unknown> }> });
+
+    const [progRes, settingsRes] = await Promise.all([progPromise, settingsPromise]);
+    const rows = (settingsRes.data ?? []) as Array<{ key: string; value: Record<string, unknown> }>;
+
+    const faqsRow = rows.find((r) => r.key === "landing_faqs");
+    const rawFaqs = (faqsRow?.value as { items?: FaqItem[] } | undefined)?.items;
+    const faqs = Array.isArray(rawFaqs) && rawFaqs.length > 0 ? rawFaqs : DEFAULT_FAQS;
+
+    const levelsRow = rows.find((r) => r.key === "landing_levels");
+    const levels: LandingLevelsConfig = {
+      intermediateComingSoon:
+        typeof levelsRow?.value?.intermediateComingSoon === "boolean"
+          ? levelsRow.value.intermediateComingSoon
+          : DEFAULT_LEVELS_CONFIG.intermediateComingSoon,
+      advancedComingSoon:
+        typeof levelsRow?.value?.advancedComingSoon === "boolean"
+          ? levelsRow.value.advancedComingSoon
+          : DEFAULT_LEVELS_CONFIG.advancedComingSoon,
+      badgeText:
+        typeof levelsRow?.value?.badgeText === "string" && levelsRow.value.badgeText.trim()
+          ? levelsRow.value.badgeText
+          : DEFAULT_LEVELS_CONFIG.badgeText,
+    };
+
+    return {
+      programs: (progRes.data ?? []) as Program[],
+      faqs,
+      levels,
+    };
   },
-  ["public-published-programs"],
+  ["public-landing-data-v2"],
   { revalidate: 60 },
 );
 
-async function fetchPublishedPrograms(): Promise<Program[]> {
-  if (!isSupabaseConfigured()) return [];
+async function fetchLandingData() {
+  if (!isSupabaseConfigured()) {
+    return { programs: [] as Program[], faqs: DEFAULT_FAQS, levels: DEFAULT_LEVELS_CONFIG };
+  }
   try {
-    return await getCachedPublishedPrograms();
+    return await getCachedLandingData();
   } catch {
-    return [];
+    return { programs: [] as Program[], faqs: DEFAULT_FAQS, levels: DEFAULT_LEVELS_CONFIG };
   }
 }
 
@@ -203,12 +250,16 @@ const FAQS = [
 ];
 
 export default async function LandingPage() {
-  const dbPrograms = await fetchPublishedPrograms();
+  const { programs: dbPrograms, faqs, levels } = await fetchLandingData();
 
   const resolveSlug = (key: string) => {
     const match = dbPrograms.find((p) => p.slug?.toLowerCase().includes(key));
     return match?.slug ?? key;
   };
+
+  const isComingSoon = (key: string) =>
+    (key === "intermediate" && levels.intermediateComingSoon) ||
+    (key === "advanced" && levels.advancedComingSoon);
 
   return (
     <div className="bg-background text-foreground">
@@ -216,11 +267,6 @@ export default async function LandingPage() {
       <section className="border-b border-border">
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-20">
           <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Structured Engineering &amp; Assessment Platform
-            </div>
-
             <h1 className="font-heading text-3xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-5xl">
               Grow just 1% every day —
               <br />
@@ -272,6 +318,7 @@ export default async function LandingPage() {
           <div className="grid gap-6 lg:grid-cols-3">
             {LEVELS.map((level) => {
               const Icon = level.icon;
+              const comingSoon = isComingSoon(level.key);
               return (
                 <div
                   key={level.key}
@@ -296,9 +343,13 @@ export default async function LandingPage() {
                         {level.days}
                       </span>
                       <span
-                        className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${level.badgeClass}`}
+                        className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
+                          comingSoon
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : level.badgeClass
+                        }`}
                       >
-                        {level.badge}
+                        {comingSoon ? (levels.badgeText || "Coming Soon").toUpperCase() : level.badge}
                       </span>
                     </div>
                   </div>
@@ -319,12 +370,23 @@ export default async function LandingPage() {
                     ))}
                   </ul>
 
-                  <Button className="mt-7 w-full justify-center gap-2 rounded-lg" size="lg" asChild>
-                    <Link href={`/register?program=${resolveSlug(level.key)}`}>
-                      <span>Explore Level</span>
-                      <ArrowRight className="h-4 w-4" strokeWidth={1.85} />
-                    </Link>
-                  </Button>
+                  {comingSoon ? (
+                    <Button
+                      className="mt-7 w-full justify-center gap-2 rounded-lg"
+                      size="lg"
+                      variant="outline"
+                      disabled
+                    >
+                      <span>{levels.badgeText || "Coming Soon"}</span>
+                    </Button>
+                  ) : (
+                    <Button className="mt-7 w-full justify-center gap-2 rounded-lg" size="lg" asChild>
+                      <Link href={`/register?program=${resolveSlug(level.key)}`}>
+                        <span>Explore Level</span>
+                        <ArrowRight className="h-4 w-4" strokeWidth={1.85} />
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               );
             })}
@@ -495,27 +557,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* 5. LEARNING JOURNEY */}
-      <section id="journey" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-        <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-          How It Works
-        </p>
-        <h2 className="mt-2 font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          From foundation to production readiness
-        </h2>
-
-        <div className="mt-10 grid gap-8 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-4">
-          {JOURNEY.map((step) => (
-            <div key={step.num} className="space-y-2">
-              <div className="font-mono text-xs font-medium text-primary">{step.num}</div>
-              <h3 className="font-heading text-base font-semibold text-foreground">{step.title}</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">{step.detail}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 6. FAQ */}
+      {/* 5. FAQ (Managed directly from Admin Portal → Settings) */}
       <section id="faqs" className="border-t border-border bg-surface py-20">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
           <div className="mb-10">
@@ -526,8 +568,8 @@ export default async function LandingPage() {
           </div>
 
           <div className="divide-y divide-border border-y border-border">
-            {FAQS.map((item) => (
-              <details key={item.q} className="group py-5">
+            {faqs.map((item, idx) => (
+              <details key={`${idx}-${item.q}`} className="group py-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-foreground">
                   <span>{item.q}</span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
