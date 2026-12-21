@@ -262,9 +262,9 @@ export default async function StudentDashboardPage() {
           ];
 
   const chartW = 320;
-  const chartH = 96;
-  const padX = 10;
-  const padTop = 18;
+  const chartH = 92;
+  const padX = 6;
+  const padTop = 14;
   const padBottom = 10;
   const maxVal = Math.max(100, ...trendValues);
   const stepX = trendValues.length > 1 ? (chartW - padX * 2) / (trendValues.length - 1) : 0;
@@ -274,12 +274,30 @@ export default async function StudentDashboardPage() {
     const y = padTop + (1 - ratio) * (chartH - padTop - padBottom);
     return { x, y, val };
   });
-  const linePath = chartPoints
-    .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(" ");
-  const lastPt = chartPoints[chartPoints.length - 1] ?? { x: chartW - padX, y: chartH - padBottom, val: 0 };
+
+  // Build a smooth cubic-bezier curve through the real data points.
+  let linePath = "";
+  for (let i = 0; i < chartPoints.length; i++) {
+    const curr = chartPoints[i]!;
+    if (i === 0) {
+      linePath = `M ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+    } else {
+      const prev = chartPoints[i - 1]!;
+      const cpX = (prev.x + curr.x) / 2;
+      linePath += ` C ${cpX.toFixed(1)} ${prev.y.toFixed(1)}, ${cpX.toFixed(1)} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+    }
+  }
+
+  const lastPt = chartPoints[chartPoints.length - 1] ?? {
+    x: chartW - padX,
+    y: chartH - padBottom,
+    val: 0,
+  };
   const firstPt = chartPoints[0] ?? { x: padX, y: chartH - padBottom, val: 0 };
   const areaPath = `${linePath} L ${lastPt.x.toFixed(1)} ${chartH} L ${firstPt.x.toFixed(1)} ${chartH} Z`;
+  const lastXPct = (lastPt.x / chartW) * 100;
+  const lastYPct = (lastPt.y / chartH) * 100;
+
   const latestScoreLabel =
     recentResults.length > 0
       ? formatPercentage(recentResults[0]?.percentage ?? 0)
@@ -295,6 +313,7 @@ export default async function StudentDashboardPage() {
       sub: `${stats.pending_modules} remaining`,
       href: "/student/courses",
       icon: CheckCircle2,
+      mobileSpan: "",
       cardClass:
         "bg-[#EFEAF9] border-[#E0D6F4] hover:border-[#C9B8EC] dark:bg-[#1D1926] dark:border-[#302842] dark:hover:border-[#493B66]",
       subClass: "text-[#6D569D] dark:text-[#BBA7E8]",
@@ -306,6 +325,7 @@ export default async function StudentDashboardPage() {
       sub: pendingAssignments > 0 ? `${pendingAssignments} pending` : "All caught up",
       href: "/student/assignments",
       icon: ClipboardList,
+      mobileSpan: "",
       cardClass:
         "bg-[#E7F4EC] border-[#D2E9DB] hover:border-[#B2D9C2] dark:bg-[#16221C] dark:border-[#253B30] dark:hover:border-[#385948]",
       subClass: "text-[#2E7D54] dark:text-[#86C9A4]",
@@ -314,9 +334,10 @@ export default async function StudentDashboardPage() {
     {
       label: "Avg exam score",
       value: formatPercentage(stats.avg_exam_score),
-      sub: recentResults.length > 0 ? "Released" : "No results",
+      sub: recentResults.length > 0 ? "Released results" : "No results yet",
       href: "/student/results",
       icon: Award,
+      mobileSpan: "col-span-2 sm:col-span-1",
       cardClass:
         "bg-[#F9F2DE] border-[#EDE1BE] hover:border-[#DEC991] dark:bg-[#231F16] dark:border-[#3A3222] dark:hover:border-[#564A32]",
       subClass: "text-[#9A7120] dark:text-[#E5BE6C]",
@@ -332,39 +353,45 @@ export default async function StudentDashboardPage() {
   ];
 
   return (
-    <div className="min-w-0 w-full space-y-6 overflow-x-hidden pb-2 sm:space-y-7">
+    <div className="min-w-0 w-full space-y-5 overflow-x-hidden pb-3 sm:space-y-6 lg:space-y-7">
       {/* 1. OVERVIEW HEADER */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-0.5">
-          <h1 className="break-words font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="break-words font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl lg:text-3xl">
             Overview
           </h1>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Welcome back, {firstName}. Track your curriculum progress, exams, and daily momentum.
+          <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            Welcome back, {firstName}. Track your progress, upcoming classes, and daily momentum.
           </p>
         </div>
-        <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
-          <Button className="flex-1 rounded-full sm:flex-initial" size="sm" asChild>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
+          <Button className="h-9 whitespace-nowrap rounded-full px-3 text-xs sm:px-4 sm:text-sm" size="sm" asChild>
             <Link href="/student/courses">
-              <BookOpen className="h-4 w-4" strokeWidth={1.85} />
-              Continue Learning
+              <BookOpen className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" strokeWidth={1.85} />
+              <span className="sm:hidden">My Courses</span>
+              <span className="hidden sm:inline">Continue Learning</span>
             </Link>
           </Button>
-          <Button variant="outline" className="flex-1 rounded-full sm:flex-initial" size="sm" asChild>
+          <Button
+            variant="outline"
+            className="h-9 whitespace-nowrap rounded-full px-3 text-xs sm:px-4 sm:text-sm"
+            size="sm"
+            asChild
+          >
             <Link href="/student/practice">
-              <ListChecks className="h-4 w-4" strokeWidth={1.85} />
+              <ListChecks className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" strokeWidth={1.85} />
               Practice
             </Link>
           </Button>
         </div>
       </div>
 
-      {/* 2. TOP ROW — Learning Progress Sparkline Card + 3 Vertical Pastel Metric Cards */}
-      <div className="grid min-w-0 gap-5 lg:grid-cols-12 lg:gap-6">
+      {/* 2. TOP ROW — Learning Progress Sparkline Card + 3 Pastel Metric Cards */}
+      <div className="grid min-w-0 gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
         {/* LEFT: Portfolio-style Learning Progress Card */}
-        <div className="min-w-0 space-y-3 lg:col-span-5">
+        <div className="flex min-w-0 flex-col space-y-2.5 sm:space-y-3 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-heading text-base font-semibold text-foreground sm:text-lg">
+            <h2 className="font-heading text-sm font-semibold text-foreground sm:text-base lg:text-lg">
               Learning Progress
             </h2>
             <Link
@@ -375,42 +402,61 @@ export default async function StudentDashboardPage() {
             </Link>
           </div>
 
-          <div className="relative overflow-hidden rounded-3xl border border-[#DCE8F6] bg-[#EDF5FD] p-5 dark:border-[#243242] dark:bg-[#151D26] sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <div className="font-heading text-3xl font-bold tracking-tight tabular-nums text-foreground sm:text-[34px]">
+          <div className="relative flex flex-1 flex-col justify-between overflow-hidden rounded-2xl border border-[#DCE8F6] bg-[#EDF5FD] p-4 dark:border-[#243242] dark:bg-[#151D26] sm:rounded-3xl sm:p-5 lg:p-6">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                <div className="font-heading text-[28px] font-bold leading-none tracking-tight tabular-nums text-foreground sm:text-[32px] lg:text-[34px]">
                   {formatPercentage(stats.overall_progress)}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground sm:text-xs">
                   Curriculum completed &middot; {stats.enrolled_courses} course(s)
                 </p>
               </div>
-              <div className="shrink-0 rounded-full bg-[#15181E] px-3 py-1.5 text-xs font-semibold tabular-nums text-white shadow-sm dark:bg-[#F3F4F6] dark:text-[#111318]">
+              <div className="shrink-0 whitespace-nowrap rounded-full bg-[#15181E] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white shadow-sm dark:bg-[#F3F4F6] dark:text-[#111318] sm:px-3 sm:py-1.5 sm:text-xs">
                 {recentResults.length > 0 ? `Latest ${latestScoreLabel}` : `${stats.total_points} pts`}
               </div>
             </div>
 
-            {/* Clean Inline SVG Area Sparkline */}
-            <div className="mt-3 -mx-2">
+            {/* Clean Smooth SVG Area Sparkline + Perfectly Round HTML Dot Marker */}
+            <div className="relative mt-4 h-20 w-full sm:h-24">
               <svg
                 viewBox={`0 0 ${chartW} ${chartH}`}
-                className="h-24 w-full overflow-visible"
+                className="h-full w-full overflow-visible"
                 preserveAspectRatio="none"
                 role="img"
                 aria-label="Exam score and learning progress trend"
               >
                 <defs>
                   <linearGradient id="studentProgressGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#5B9BD5" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#5B9BD5" stopOpacity="0.02" />
+                    <stop offset="0%" stopColor="#4F93D2" stopOpacity="0.26" />
+                    <stop offset="100%" stopColor="#4F93D2" stopOpacity="0.01" />
                   </linearGradient>
                 </defs>
+                <line
+                  x1={padX}
+                  y1={padTop}
+                  x2={chartW - padX}
+                  y2={padTop}
+                  stroke="#64748B"
+                  strokeOpacity="0.14"
+                  strokeDasharray="3 4"
+                />
+                <line
+                  x1={padX}
+                  y1={padTop + (chartH - padTop - padBottom) / 2}
+                  x2={chartW - padX}
+                  y2={padTop + (chartH - padTop - padBottom) / 2}
+                  stroke="#64748B"
+                  strokeOpacity="0.14"
+                  strokeDasharray="3 4"
+                />
                 <path d={areaPath} fill="url(#studentProgressGrad)" />
                 <path
                   d={linePath}
                   fill="none"
-                  stroke="#5B9BD5"
+                  stroke="#4F93D2"
                   strokeWidth="2.25"
+                  vectorEffect="non-scaling-stroke"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -419,32 +465,32 @@ export default async function StudentDashboardPage() {
                   y1={lastPt.y}
                   x2={lastPt.x}
                   y2={chartH}
-                  stroke="#5B9BD5"
+                  stroke="#4F93D2"
                   strokeWidth="1"
+                  vectorEffect="non-scaling-stroke"
                   strokeDasharray="3 3"
                   opacity="0.55"
                 />
-                <circle
-                  cx={lastPt.x}
-                  cy={lastPt.y}
-                  r="5.5"
-                  fill="#5B9BD5"
-                  fillOpacity="0.22"
-                />
-                <circle cx={lastPt.x} cy={lastPt.y} r="3" fill="#5B9BD5" />
               </svg>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#4F93D2]/25"
+                style={{ left: `${lastXPct}%`, top: `${lastYPct}%` }}
+              >
+                <span className="h-2 w-2 rounded-full bg-[#4F93D2] ring-2 ring-[#EDF5FD] dark:ring-[#151D26]" />
+              </span>
             </div>
 
-            {/* Bottom Stat Selector Pills (Courses / Coding / Streak / Points) */}
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Bottom Stat Pills: balanced 2x2 grid on mobile, inline flex on tablet/desktop */}
+            <div className="mt-3.5 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
               {quickChips.map((chip) => (
                 <Link
                   key={chip.label}
                   href={chip.href}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex items-center justify-between gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors sm:justify-start sm:py-1 ${
                     chip.active
                       ? "bg-[#15181E] text-white shadow-sm dark:bg-[#F3F4F6] dark:text-[#111318]"
-                      : "bg-white/70 text-foreground/80 hover:bg-white dark:bg-white/[0.06] dark:text-foreground/80 dark:hover:bg-white/[0.12]"
+                      : "bg-white/75 text-foreground/80 hover:bg-white dark:bg-white/[0.06] dark:text-foreground/80 dark:hover:bg-white/[0.12]"
                   }`}
                 >
                   <span className="opacity-75">{chip.label}</span>
@@ -455,10 +501,10 @@ export default async function StudentDashboardPage() {
           </div>
         </div>
 
-        {/* RIGHT: Your Assets-style 3 Vertical Pastel Metric Cards */}
-        <div className="min-w-0 space-y-3 lg:col-span-7">
+        {/* RIGHT: 3 Pastel Metric Cards (compact 2+1 grid on mobile, 3 tall columns on desktop) */}
+        <div className="flex min-w-0 flex-col space-y-2.5 sm:space-y-3 lg:col-span-7">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-heading text-base font-semibold text-foreground sm:text-lg">
+            <h2 className="font-heading text-sm font-semibold text-foreground sm:text-base lg:text-lg">
               Your Progress
             </h2>
             <Link
@@ -469,32 +515,47 @@ export default async function StudentDashboardPage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:gap-4">
-            {assetCards.map((item) => {
+          <div className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
+            {assetCards.map((item, idx) => {
               const Icon = item.icon;
+              const isWideMobile = idx === 2;
               return (
                 <Link
                   key={item.label}
                   href={item.href}
-                  className={`group flex min-h-[156px] flex-col justify-between rounded-3xl border p-5 transition-all hover:-translate-y-0.5 sm:min-h-[212px] ${item.cardClass}`}
+                  className={`group flex min-w-0 rounded-2xl border p-3.5 transition-all hover:-translate-y-0.5 sm:min-h-[212px] sm:flex-col sm:justify-between sm:rounded-3xl sm:p-5 ${item.mobileSpan} ${
+                    isWideMobile
+                      ? "flex-row items-center justify-between gap-3"
+                      : "min-h-[118px] flex-col justify-between"
+                  } ${item.cardClass}`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="font-heading text-2xl font-bold tracking-tight tabular-nums text-foreground">
+                  <div className="flex min-w-0 items-start justify-between gap-2 sm:w-full">
+                    <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                      <div className="font-heading text-xl font-bold tracking-tight tabular-nums text-foreground sm:text-2xl lg:text-[26px]">
                         {item.value}
                       </div>
-                      <div className="text-xs font-medium text-muted-foreground">{item.label}</div>
+                      <div className="truncate text-[11px] font-medium text-muted-foreground sm:text-xs">
+                        {item.label}
+                      </div>
                     </div>
-                    <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                    <ArrowRight
+                      className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground ${
+                        isWideMobile ? "hidden sm:block" : ""
+                      }`}
+                    />
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-2">
+                  <div
+                    className={`flex items-center gap-2 sm:mt-6 sm:w-full sm:justify-between ${
+                      isWideMobile ? "shrink-0 flex-row-reverse sm:flex-row" : "mt-3 justify-between"
+                    }`}
+                  >
                     <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${item.iconBg}`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 sm:rounded-2xl ${item.iconBg}`}
                     >
-                      <Icon className="h-5 w-5" strokeWidth={1.9} />
+                      <Icon className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={1.9} />
                     </div>
-                    <span className={`truncate text-xs font-semibold ${item.subClass}`}>
+                    <span className={`truncate text-[11px] font-semibold sm:text-xs ${item.subClass}`}>
                       {item.sub}
                     </span>
                   </div>
@@ -505,112 +566,158 @@ export default async function StudentDashboardPage() {
         </div>
       </div>
 
-      {/* 3. BOTTOM ROW — Clean Market-style Activity Table + Bold Dark Streak/Rank Promo Card */}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-12">
-        {/* LEFT: Clean Table-Style Recent Results & Upcoming Exams */}
-        <div className="min-w-0 space-y-6 lg:col-span-8">
+      {/* 3. BOTTOM WORKSPACE — Optimized action-first order on mobile, exact Reference 2 split on desktop */}
+      <div className="flex min-w-0 flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6">
+        {/* LEFT COLUMN (desktop): Recent Results + Upcoming Examinations */}
+        <div className="contents lg:col-span-8 lg:block lg:space-y-6">
           {/* Recent Results */}
-          <section className="min-w-0 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-heading text-base font-semibold text-foreground sm:text-lg">
+          <section className="order-4 min-w-0 space-y-2.5 sm:space-y-3 lg:order-none">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h2 className="font-heading text-sm font-semibold text-foreground sm:text-base lg:text-lg">
                   Recent Results
                 </h2>
                 {recentResults.length > 0 && (
-                  <Badge variant="outline" className="rounded-full text-[11px] tabular-nums">
+                  <Badge variant="outline" className="hidden rounded-full text-[11px] tabular-nums sm:inline-flex">
                     Avg {formatPercentage(stats.avg_exam_score)}
                   </Badge>
                 )}
               </div>
-              <Button variant="outline" size="sm" className="h-8 rounded-full px-3 text-xs" asChild>
+              <Button variant="outline" size="sm" className="h-7 shrink-0 rounded-full px-3 text-xs sm:h-8" asChild>
                 <Link href="/student/results">All results</Link>
               </Button>
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-border bg-card">
               {recentResults.length === 0 ? (
-                <div className="px-5 py-8 text-center">
+                <div className="px-4 py-7 text-center sm:px-5 sm:py-8">
                   <p className="text-sm font-medium text-foreground">No graded exam results yet</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Complete a published exam to see your scores and breakdown here.
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[420px] text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                        <th className="px-4 py-3 sm:px-5">Assessment</th>
-                        <th className="px-3 py-3 text-right">Score</th>
-                        <th className="px-3 py-3 text-right">Accuracy</th>
-                        <th className="px-4 py-3 text-right sm:px-5">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/70">
-                      {recentResults.map((r) => (
-                        <tr key={r.id} className="transition-colors hover:bg-elevated/40">
-                          <td className="px-4 py-3.5 sm:px-5">
-                            <div className="flex min-w-0 items-center gap-3">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#15181E] text-white dark:bg-[#232832] dark:text-[#E5E7EB]">
-                                <Award className="h-4 w-4" strokeWidth={1.9} />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="truncate font-semibold text-foreground">
-                                  {r.exams?.title ?? "Exam"}
-                                </div>
-                                <div className="text-[11px] text-muted-foreground">
-                                  {formatDateTime(r.calculated_at)}
-                                </div>
-                              </div>
+                <>
+                  {/* Mobile zero-scroll stacked list */}
+                  <div className="divide-y divide-border/70 sm:hidden">
+                    {recentResults.map((r) => (
+                      <div key={r.id} className="flex items-center justify-between gap-3 px-3.5 py-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#15181E] text-white dark:bg-[#232832] dark:text-[#E5E7EB]">
+                            <Award className="h-3.5 w-3.5" strokeWidth={1.9} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-foreground">
+                              {r.exams?.title ?? "Exam"}
                             </div>
-                          </td>
-                          <td className="px-3 py-3.5 text-right text-xs font-semibold tabular-nums text-foreground">
-                            {r.marks_obtained}/{r.total_marks}
-                          </td>
-                          <td
-                            className={`px-3 py-3.5 text-right text-xs font-semibold tabular-nums ${
-                              r.passed
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-rose-600 dark:text-rose-400"
-                            }`}
+                            <div className="truncate text-[10px] text-muted-foreground">
+                              {formatDateTime(r.calculated_at)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-0.5">
+                          <div className="flex items-center gap-1.5 text-xs tabular-nums">
+                            <span className="font-medium text-muted-foreground">
+                              {r.marks_obtained}/{r.total_marks}
+                            </span>
+                            <span
+                              className={`font-semibold ${
+                                r.passed
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {formatPercentage(r.percentage)}
+                            </span>
+                          </div>
+                          <Badge
+                            variant={r.passed ? "success" : "destructive"}
+                            className="rounded-full px-2 py-0 text-[10px]"
                           >
-                            {formatPercentage(r.percentage)}
-                          </td>
-                          <td className="px-4 py-3.5 text-right sm:px-5">
-                            <Badge variant={r.passed ? "success" : "destructive"} className="rounded-full">
-                              {r.passed ? "Passed" : "Review"}
-                            </Badge>
-                          </td>
+                            {r.passed ? "Passed" : "Review"}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Tablet & desktop crisp table */}
+                  <div className="hidden sm:block">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <th className="px-5 py-3">Assessment</th>
+                          <th className="px-3 py-3 text-right">Score</th>
+                          <th className="px-3 py-3 text-right">Accuracy</th>
+                          <th className="px-5 py-3 text-right">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-border/70">
+                        {recentResults.map((r) => (
+                          <tr key={r.id} className="transition-colors hover:bg-elevated/40">
+                            <td className="max-w-0 px-5 py-3.5">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#15181E] text-white dark:bg-[#232832] dark:text-[#E5E7EB]">
+                                  <Award className="h-4 w-4" strokeWidth={1.9} />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="truncate font-semibold text-foreground">
+                                    {r.exams?.title ?? "Exam"}
+                                  </div>
+                                  <div className="text-[11px] text-muted-foreground">
+                                    {formatDateTime(r.calculated_at)}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3.5 text-right text-xs font-semibold tabular-nums text-foreground">
+                              {r.marks_obtained}/{r.total_marks}
+                            </td>
+                            <td
+                              className={`whitespace-nowrap px-3 py-3.5 text-right text-xs font-semibold tabular-nums ${
+                                r.passed
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }`}
+                            >
+                              {formatPercentage(r.percentage)}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                              <Badge variant={r.passed ? "success" : "destructive"} className="rounded-full">
+                                {r.passed ? "Passed" : "Review"}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           </section>
 
           {/* Upcoming Examinations */}
-          <section className="min-w-0 space-y-3">
+          <section className="order-3 min-w-0 space-y-2.5 sm:space-y-3 lg:order-none">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-heading text-base font-semibold text-foreground sm:text-lg">
+              <h2 className="font-heading text-sm font-semibold text-foreground sm:text-base lg:text-lg">
                 Upcoming Examinations
               </h2>
-              <Button variant="outline" size="sm" className="h-8 rounded-full px-3 text-xs" asChild>
+              <Button variant="outline" size="sm" className="h-7 shrink-0 rounded-full px-3 text-xs sm:h-8" asChild>
                 <Link href="/student/exams">View all</Link>
               </Button>
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-border bg-card">
               {upcomingExams.length === 0 ? (
-                <div className="flex flex-col items-center justify-between gap-3 px-5 py-6 text-center sm:flex-row sm:text-left">
+                <div className="flex flex-col items-center justify-between gap-3 px-4 py-5 text-center sm:flex-row sm:px-5 sm:py-6 sm:text-left">
                   <div>
                     <p className="text-sm font-semibold text-foreground">No active exams right now</p>
                     <p className="text-xs text-muted-foreground">
                       Stay sharp with topic-wise drills in the Practice Center.
                     </p>
                   </div>
-                  <Button size="sm" variant="outline" className="shrink-0 rounded-full" asChild>
+                  <Button size="sm" variant="outline" className="w-full shrink-0 rounded-full sm:w-auto" asChild>
                     <Link href="/student/practice">Go to Practice Center</Link>
                   </Button>
                 </div>
@@ -619,14 +726,14 @@ export default async function StudentDashboardPage() {
                   {upcomingExams.map((exam) => (
                     <div
                       key={exam.id}
-                      className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                      className="flex flex-col gap-3 px-3.5 py-3.5 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                     >
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#15181E] text-white dark:bg-[#232832] dark:text-[#E5E7EB]">
-                          <ClipboardList className="h-4 w-4" strokeWidth={1.9} />
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#15181E] text-white dark:bg-[#232832] dark:text-[#E5E7EB] sm:h-9 sm:w-9">
+                          <ClipboardList className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold text-foreground">
+                          <div className="truncate text-xs font-semibold text-foreground sm:text-sm">
                             {exam.title}
                           </div>
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
@@ -641,7 +748,7 @@ export default async function StudentDashboardPage() {
                           </div>
                         </div>
                       </div>
-                      <Button size="sm" className="w-full shrink-0 rounded-full sm:w-auto" asChild>
+                      <Button size="sm" className="h-8 w-full shrink-0 rounded-full text-xs sm:h-9 sm:w-auto sm:text-sm" asChild>
                         <Link href={`/student/exams/${exam.id}`}>
                           Start Exam
                           <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.85} />
@@ -655,15 +762,14 @@ export default async function StudentDashboardPage() {
           </section>
         </div>
 
-        {/* RIGHT: Featured Dark Card (Streak & Rank) + Live Sessions + Focus Areas */}
-        <div className="min-w-0 space-y-5 lg:col-span-4">
-          {/* Bold Dark Featured Card (mirrors Coinview Earn dark card) */}
-          <div className="relative overflow-hidden rounded-3xl border border-[#242933] bg-[#14171D] p-6 text-white shadow-sm dark:border-[#2B323E] dark:bg-[#0D1014]">
-            {/* Subtle geometric accent lines */}
+        {/* RIGHT COLUMN (desktop): Featured Dark Card + Live Sessions + Focus Areas */}
+        <div className="contents lg:col-span-4 lg:block lg:space-y-5">
+          {/* Bold Dark Featured Card (Streak & Rank) */}
+          <div className="order-1 relative overflow-hidden rounded-2xl border border-[#242933] bg-[#14171D] p-5 text-white shadow-sm dark:border-[#2B323E] dark:bg-[#0D1014] sm:rounded-3xl sm:p-6 lg:order-none">
             <svg
               aria-hidden="true"
               viewBox="0 0 180 120"
-              className="pointer-events-none absolute -bottom-3 -right-4 h-32 w-44 opacity-25"
+              className="pointer-events-none absolute -bottom-3 -right-4 h-28 w-40 opacity-20 sm:h-32 sm:w-44"
               fill="none"
             >
               <rect
@@ -688,11 +794,11 @@ export default async function StudentDashboardPage() {
               />
             </svg>
 
-            <div className="relative space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-lg font-bold leading-snug tracking-tight sm:text-xl">
-                <Flame className="h-5 w-5 text-amber-400" strokeWidth={2.2} />
+            <div className="relative space-y-3.5 sm:space-y-4">
+              <div className="flex flex-wrap items-center gap-2 text-base font-bold leading-snug tracking-tight sm:text-lg lg:text-xl">
+                <Flame className="h-4 w-4 shrink-0 text-amber-400 sm:h-5 sm:w-5" strokeWidth={2.2} />
                 <span>{currentStreak > 0 ? "Keep your" : "Build your"}</span>
-                <span className="inline-flex items-center rounded-xl border border-white/25 bg-white/10 px-2.5 py-0.5 text-sm font-semibold tabular-nums">
+                <span className="inline-flex items-center rounded-xl border border-white/25 bg-white/10 px-2 py-0.5 text-xs font-semibold tabular-nums sm:px-2.5 sm:text-sm">
                   {currentStreak}d
                 </span>
                 <span>streak!</span>
@@ -713,10 +819,10 @@ export default async function StudentDashboardPage() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <div className="flex flex-wrap items-center gap-3 pt-0.5">
                 <Button
                   size="sm"
-                  className="rounded-full bg-[#CFE4FA] px-5 font-semibold text-[#111827] hover:bg-[#BCD8F7]"
+                  className="h-8 rounded-full bg-[#CFE4FA] px-4 text-xs font-semibold text-[#111827] hover:bg-[#BCD8F7] sm:h-9 sm:px-5"
                   asChild
                 >
                   <Link href="/student/leaderboard">
@@ -726,7 +832,7 @@ export default async function StudentDashboardPage() {
                 </Button>
                 <Link
                   href="/student/coding"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-white/80 transition-colors hover:text-white"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-white/80 transition-colors hover:text-white"
                 >
                   <Code2 className="h-3.5 w-3.5" />
                   Coding ({stats.coding_problems_solved})
@@ -736,8 +842,8 @@ export default async function StudentDashboardPage() {
           </div>
 
           {/* Live Sessions */}
-          <Card className="overflow-hidden rounded-2xl border-border">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border p-4 pb-3">
+          <Card className="order-2 overflow-hidden rounded-2xl border-border lg:order-none">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border p-3.5 pb-3 sm:p-4 sm:pb-3">
               <div className="min-w-0">
                 <CardTitle className="flex items-center gap-2 text-sm">
                   <Video className="h-4 w-4 shrink-0 text-primary" strokeWidth={2} />
@@ -758,7 +864,7 @@ export default async function StudentDashboardPage() {
                 meetings.map((m) => (
                   <div
                     key={m.id}
-                    className="flex flex-col gap-2.5 px-4 py-3.5 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2.5 px-3.5 py-3 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3.5"
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2.5">
                       <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated/60 text-primary">
@@ -791,8 +897,8 @@ export default async function StudentDashboardPage() {
           </Card>
 
           {/* Focus Areas */}
-          <Card className="overflow-hidden rounded-2xl border-border">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border p-4 pb-3">
+          <Card className="order-5 overflow-hidden rounded-2xl border-border lg:order-none">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border p-3.5 pb-3 sm:p-4 sm:pb-3">
               <div className="min-w-0">
                 <CardTitle className="flex items-center gap-2 text-sm">
                   <Target className="h-4 w-4 shrink-0 text-primary" strokeWidth={2} />
@@ -804,7 +910,7 @@ export default async function StudentDashboardPage() {
                 <Link href="/student/practice">Practice</Link>
               </Button>
             </CardHeader>
-            <CardContent className="p-4">
+            <CardContent className="p-3.5 sm:p-4">
               {weakTopics.length === 0 ? (
                 <div className="space-y-2.5 rounded-xl border border-dashed border-border bg-elevated/30 p-3.5 text-center">
                   <p className="text-xs leading-relaxed text-muted-foreground">
