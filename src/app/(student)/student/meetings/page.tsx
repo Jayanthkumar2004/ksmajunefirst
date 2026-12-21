@@ -85,15 +85,7 @@ export default async function StudentMeetingsPage() {
                 )}
 
                 {m.status !== "cancelled" && (
-                  <div className="space-y-2.5 pt-1">
-                    <a
-                      href={m.meeting_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block break-all text-xs font-medium text-primary underline underline-offset-2"
-                    >
-                      {m.meeting_url}
-                    </a>
+                  <div className="pt-1">
                     <Button variant="royal" size="sm" asChild>
                       <a href={m.meeting_url} target="_blank" rel="noopener noreferrer">
                         Join Session <ExternalLink className="h-3.5 w-3.5" />
