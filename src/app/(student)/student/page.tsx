@@ -6,14 +6,17 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardList,
+  Clock,
   Code2,
+  ExternalLink,
   Flame,
+  ListChecks,
   Target,
   Trophy,
+  Video,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -93,6 +96,7 @@ export default async function StudentDashboardPage() {
     marks_obtained: number;
     total_marks: number;
     passed: boolean;
+    calculated_at: string;
     exams: { title: string } | null;
   }>;
   const weakTopics = (weakRes.data ?? []) as Array<{
@@ -102,209 +106,381 @@ export default async function StudentDashboardPage() {
     total_attempts: number;
   }>;
 
+  const totalModules = stats.completed_modules + stats.pending_modules;
+  const firstName = session.profile.full_name.split(" ")[0];
+
+  const kpiCards = [
+    {
+      label: "Modules Done",
+      value: totalModules > 0 ? `${stats.completed_modules}/${totalModules}` : String(stats.completed_modules),
+      hint: `${stats.pending_modules} remaining`,
+      href: "/student/courses",
+      icon: CheckCircle2,
+      iconClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    },
+    {
+      label: "Assignments",
+      value: `${stats.completed_assignments}/${stats.total_assignments}`,
+      hint:
+        stats.total_assignments > stats.completed_assignments
+          ? `${stats.total_assignments - stats.completed_assignments} pending`
+          : "All caught up",
+      href: "/student/assignments",
+      icon: ClipboardList,
+      iconClass: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+    },
+    {
+      label: "Avg Exam Score",
+      value: formatPercentage(stats.avg_exam_score),
+      hint: recentResults.length > 0 ? "From released results" : "No results yet",
+      href: "/student/results",
+      icon: Award,
+      iconClass: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+    },
+    {
+      label: "Coding Solved",
+      value: String(stats.coding_problems_solved),
+      hint: "Open Coding Lab",
+      href: "/student/coding",
+      icon: Code2,
+      iconClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Header & Primary Focus: Continue Learning + Progress */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-end">
-        <div className="space-y-1">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
-            Welcome back, {session.profile.full_name.split(" ")[0]}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Focus on your active modules, upcoming tests, and daily practice goals.
-          </p>
-        </div>
+      {/* 1. OVERVIEW HERO — Greeting, Progress & Highlights in one clear card */}
+      <Card className="overflow-hidden border-border shadow-sm">
+        <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-12 lg:items-center">
+          <div className="space-y-4 lg:col-span-8">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                Student Dashboard
+              </p>
+              <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                Welcome back, {firstName}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Track your progress, join upcoming classes, and stay on top of exams and practice.
+              </p>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-xs">
-            <Flame className="h-3.5 w-3.5 text-warning" strokeWidth={2} />
-            <span className="font-medium text-foreground tabular-nums">{stats.current_streak}d streak</span>
+            <div className="max-w-xl space-y-2 rounded-lg border border-border/80 bg-elevated/40 p-3.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-foreground">Overall Curriculum Progress</span>
+                <span className="font-bold tabular-nums text-primary">
+                  {formatPercentage(stats.overall_progress)}
+                </span>
+              </div>
+              <Progress value={stats.overall_progress} className="h-2.5" />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                <span>{stats.enrolled_courses} enrolled course(s)</span>
+                <span>&middot;</span>
+                <span>{stats.completed_modules} completed</span>
+                <span>&middot;</span>
+                <span>{stats.pending_modules} remaining</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button asChild>
+                <Link href="/student/courses">
+                  <BookOpen className="h-4 w-4" strokeWidth={1.85} />
+                  Continue Learning
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href="/student/practice">
+                  <ListChecks className="h-4 w-4" strokeWidth={1.85} />
+                  Practice Center
+                </Link>
+              </Button>
+            </div>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-xs">
-            <Trophy className="h-3.5 w-3.5 text-primary" strokeWidth={2} />
-            <span className="font-medium text-foreground tabular-nums">
-              {stats.leaderboard_rank ? `Rank #${stats.leaderboard_rank}` : "Unranked"} · {stats.total_points} pts
-            </span>
-          </div>
-          <Button size="sm" asChild>
-            <Link href="/student/courses">
-              <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} /> Continue Learning
+
+          {/* Right Highlight Tiles: Streak & Leaderboard */}
+          <div className="grid grid-cols-2 gap-3 lg:col-span-4 lg:grid-cols-1">
+            <div className="flex items-center gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <Flame className="h-5 w-5" strokeWidth={2} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Study Streak
+                </div>
+                <div className="font-heading text-lg font-bold tabular-nums text-foreground">
+                  {stats.current_streak} {stats.current_streak === 1 ? "day" : "days"}
+                </div>
+                <div className="text-[11px] text-muted-foreground">
+                  Best: {stats.longest_streak}d
+                </div>
+              </div>
+            </div>
+
+            <Link
+              href="/student/leaderboard"
+              className="group flex items-center gap-3 rounded-xl border border-primary/25 bg-primary/[0.06] p-4 transition-colors hover:bg-primary/[0.11]"
+            >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                <Trophy className="h-5 w-5" strokeWidth={2} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  Leaderboard
+                </div>
+                <div className="font-heading text-lg font-bold tabular-nums text-foreground">
+                  {stats.leaderboard_rank ? `Rank #${stats.leaderboard_rank}` : "Unranked"}
+                </div>
+                <div className="text-[11px] text-muted-foreground tabular-nums">
+                  {stats.total_points} points
+                </div>
+              </div>
+              <ArrowRight className="hidden h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary sm:block" />
             </Link>
-          </Button>
-        </div>
-      </div>
-
-      {/* Overall Learning Progress Strip */}
-      <Card>
-        <CardContent className="p-5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-foreground">Overall Curriculum Progress</span>
-            <span className="font-semibold text-primary tabular-nums">
-              {formatPercentage(stats.overall_progress)}
-            </span>
           </div>
-          <Progress value={stats.overall_progress} className="mt-2.5" />
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            {stats.enrolled_courses} enrolled course(s) · {stats.completed_modules} modules completed · {stats.pending_modules} remaining
-          </p>
-        </CardContent>
+        </div>
       </Card>
 
-      {/* Compact Metric Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Completed Modules"
-          value={stats.completed_modules}
-          subtext={`${stats.pending_modules} pending`}
-          icon={<CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />}
-          accent="green"
-        />
-        <StatCard
-          label="Assignments"
-          value={`${stats.completed_assignments}/${stats.total_assignments}`}
-          icon={<ClipboardList className="h-4 w-4" strokeWidth={1.75} />}
-          accent="purple"
-        />
-        <StatCard
-          label="Avg Exam Score"
-          value={formatPercentage(stats.avg_exam_score)}
-          icon={<Award className="h-4 w-4" strokeWidth={1.75} />}
-          accent="blue"
-        />
-        <StatCard
-          label="Coding Solved"
-          value={stats.coding_problems_solved}
-          icon={<Code2 className="h-4 w-4" strokeWidth={1.75} />}
-          accent="amber"
-        />
+      {/* 2. KEY METRICS — 4 clickable summary cards */}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        {kpiCards.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link key={item.label} href={item.href} className="group block">
+              <Card className="h-full border-border transition-colors hover:border-primary/40 hover:bg-elevated/30">
+                <CardContent className="flex items-start justify-between gap-3 p-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                    <p className="font-heading text-2xl font-bold tabular-nums text-foreground">
+                      {item.value}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">{item.hint}</p>
+                  </div>
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${item.iconClass}`}
+                  >
+                    <Icon className="h-4 w-4" strokeWidth={2} />
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          );
+        })}
       </div>
 
-      {/* Balanced 2-Column Workspace */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-4">
-            <div>
-              <CardTitle>Upcoming Examinations</CardTitle>
-              <CardDescription>Server-timed assessments ready to attempt</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/student/exams">View all</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="divide-y divide-border p-0">
-            {upcomingExams.length === 0 ? (
-              <p className="p-5 text-xs text-muted-foreground">No active exams right now.</p>
-            ) : (
-              upcomingExams.map((exam) => (
-                <div key={exam.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-elevated/40">
-                  <div>
-                    <div className="text-sm font-medium text-foreground">{exam.title}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {exam.duration_minutes} mins · {exam.total_marks} marks
+      {/* 3. MAIN WORKSPACE — Asymmetric 2-column layout (Actionable Tasks Left, Schedule & Focus Right) */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* LEFT: Exams & Recent Results */}
+        <div className="space-y-6 lg:col-span-7">
+          <Card className="border-border">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border pb-4">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ClipboardList className="h-4 w-4 text-primary" strokeWidth={2} />
+                  Upcoming Examinations
+                </CardTitle>
+                <CardDescription>Server-timed tests ready for you to attempt</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/student/exams">View all</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="divide-y divide-border p-0">
+              {upcomingExams.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-2 px-5 py-10 text-center">
+                  <p className="text-sm font-medium text-foreground">No active exams right now</p>
+                  <p className="text-xs text-muted-foreground">
+                    Practice your skills in the meantime with topic drills.
+                  </p>
+                  <Button size="sm" variant="outline" className="mt-1" asChild>
+                    <Link href="/student/practice">Go to Practice Center</Link>
+                  </Button>
+                </div>
+              ) : (
+                upcomingExams.map((exam) => (
+                  <div
+                    key={exam.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-elevated/40"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="truncate text-sm font-semibold text-foreground">
+                        {exam.title}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5" />
+                          {exam.duration_minutes} mins
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Award className="h-3.5 w-3.5" />
+                          {exam.total_marks} marks
+                        </span>
+                      </div>
+                    </div>
+                    <Button size="sm" asChild>
+                      <Link href={`/student/exams/${exam.id}`}>
+                        Start Exam
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.85} />
+                      </Link>
+                    </Button>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-border">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border pb-4">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Award className="h-4 w-4 text-primary" strokeWidth={2} />
+                  Recent Results
+                </CardTitle>
+                <CardDescription>Your latest graded exam attempts</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/student/results">All results</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="divide-y divide-border p-0">
+              {recentResults.length === 0 ? (
+                <p className="px-5 py-8 text-center text-xs text-muted-foreground">
+                  Complete an exam to see your scores and breakdown here.
+                </p>
+              ) : (
+                recentResults.map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex items-center justify-between gap-3 px-5 py-3.5"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="truncate text-sm font-medium text-foreground">
+                        {r.exams?.title ?? "Exam"}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {formatDateTime(r.calculated_at)}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                        {r.marks_obtained}/{r.total_marks}
+                      </span>
+                      <Badge variant={r.passed ? "success" : "destructive"} className="tabular-nums">
+                        {formatPercentage(r.percentage)}
+                      </Badge>
                     </div>
                   </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* RIGHT: Live Meetings & Focus Areas */}
+        <div className="space-y-6 lg:col-span-5">
+          <Card className="border-border">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border pb-4">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Video className="h-4 w-4 text-primary" strokeWidth={2} />
+                  Live Sessions
+                </CardTitle>
+                <CardDescription>Upcoming mentor &amp; cohort classes</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/student/meetings">View all</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="divide-y divide-border p-0">
+              {meetings.length === 0 ? (
+                <p className="px-5 py-8 text-center text-xs text-muted-foreground">
+                  No upcoming live sessions scheduled.
+                </p>
+              ) : (
+                meetings.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-start justify-between gap-3 px-5 py-4 transition-colors hover:bg-elevated/40"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-elevated/60 text-primary">
+                        <Calendar className="h-4 w-4" strokeWidth={1.9} />
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-sm font-semibold leading-snug text-foreground">
+                          {m.title}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {formatDateTime(m.scheduled_start)}
+                        </div>
+                        {m.status === "live" && (
+                          <Badge variant="success" className="mt-1">
+                            Live Now
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <Button size="sm" variant="outline" className="shrink-0" asChild>
+                      <a href={m.meeting_url} target="_blank" rel="noopener noreferrer">
+                        Join
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </Button>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-border">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border pb-4">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Target className="h-4 w-4 text-primary" strokeWidth={2} />
+                  Focus Areas
+                </CardTitle>
+                <CardDescription>Topics below 60% accuracy (min. 3 attempts)</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/student/practice">Practice</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="p-5">
+              {weakTopics.length === 0 ? (
+                <div className="space-y-3 rounded-lg border border-dashed border-border bg-elevated/30 p-4 text-center">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Not enough practice data yet. Complete a quick quiz or coding drill to uncover your focus topics.
+                  </p>
                   <Button size="sm" variant="outline" asChild>
-                    <Link href={`/student/exams/${exam.id}`}>
-                      Start <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <Link href="/student/practice">
+                      Start Practice Sprint
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </Button>
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-4">
-            <div>
-              <CardTitle>Scheduled Sessions</CardTitle>
-              <CardDescription>Mentor office hours & live lectures</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/student/meetings">View all</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="divide-y divide-border p-0">
-            {meetings.length === 0 ? (
-              <p className="p-5 text-xs text-muted-foreground">No upcoming live sessions.</p>
-            ) : (
-              meetings.map((m) => (
-                <div key={m.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-elevated/40">
-                  <div className="flex items-start gap-3">
-                    <Calendar className="mt-0.5 h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-                    <div>
-                      <div className="text-sm font-medium text-foreground">{m.title}</div>
-                      <div className="text-xs text-muted-foreground">{formatDateTime(m.scheduled_start)}</div>
+              ) : (
+                <div className="space-y-4">
+                  {weakTopics.map((w) => (
+                    <div key={`${w.subject}-${w.topic}`} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-foreground">{w.topic}</div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {w.subject} &middot; {w.total_attempts} attempts
+                          </div>
+                        </div>
+                        <Badge variant="warning" className="shrink-0 tabular-nums">
+                          {formatPercentage(w.accuracy_percent)}
+                        </Badge>
+                      </div>
+                      <Progress value={w.accuracy_percent} className="h-1.5" />
                     </div>
-                  </div>
-                  <Button size="sm" variant="outline" asChild>
-                    <a href={m.meeting_url} target="_blank" rel="noopener noreferrer">Join</a>
-                  </Button>
+                  ))}
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-4">
-            <CardTitle>Recent Results</CardTitle>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/student/results">All results</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="divide-y divide-border p-0">
-            {recentResults.length === 0 ? (
-              <p className="p-5 text-xs text-muted-foreground">Complete an exam to see your results here.</p>
-            ) : (
-              recentResults.map((r) => (
-                <div key={r.id} className="flex items-center justify-between px-5 py-3.5 text-sm">
-                  <span className="font-medium text-foreground">{r.exams?.title ?? "Exam"}</span>
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {r.marks_obtained}/{r.total_marks}
-                    </span>
-                    <Badge variant={r.passed ? "success" : "destructive"}>
-                      {formatPercentage(r.percentage)}
-                    </Badge>
-                  </div>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-4">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Target className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-                Recommended Practice
-              </CardTitle>
-              <CardDescription>Topics below 60% accuracy (min. 3 attempts)</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/student/practice">Practice</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="divide-y divide-border p-0">
-            {weakTopics.length === 0 ? (
-              <p className="p-5 text-xs text-muted-foreground">
-                Not enough data yet. Complete a practice sprint to surface personalized focus areas.
-              </p>
-            ) : (
-              weakTopics.map((w) => (
-                <div key={`${w.subject}-${w.topic}`} className="flex items-center justify-between px-5 py-3.5 text-sm">
-                  <div>
-                    <div className="font-medium text-foreground">{w.topic}</div>
-                    <div className="text-xs text-muted-foreground">{w.subject} · {w.total_attempts} attempts</div>
-                  </div>
-                  <Badge variant="warning">{formatPercentage(w.accuracy_percent)}</Badge>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );
