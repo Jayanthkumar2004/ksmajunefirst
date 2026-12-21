@@ -217,7 +217,7 @@ export function ProfileFormClient({
           </div>
           <div className="space-y-1.5">
             <Label>Learning Goals</Label>
-            <Textarea value={goals} onChange={(e) => setGoals(e.target.value)} placeholder="e.g. Crack full-stack interviews and ship 2 capstone apps." />
+            <Textarea value={goals} onChange={(e) => setGoals(e.target.value)} placeholder="Enter your learning goals" />
           </div>
           <Button type="submit" variant="royal" disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}

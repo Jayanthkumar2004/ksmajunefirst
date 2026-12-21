@@ -41,6 +41,7 @@ export interface StudentCourseMeeting {
   scheduled_start: string;
   scheduled_end: string;
   meeting_url: string;
+  materials_url?: string | null;
   status: string;
 }
 
@@ -108,25 +109,41 @@ export function CoursePlayerClient({
           </CardHeader>
           <CardContent className="divide-y divide-border p-0">
             {meetings.map((m) => (
-              <div
-                key={m.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground">{m.title}</span>
-                    {m.status === "live" && <Badge variant="success">Live Now</Badge>}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {formatDateTime(m.scheduled_start)} &rarr; {formatDateTime(m.scheduled_end)}
-                  </div>
-                  {m.description && <p className="text-xs text-muted-foreground">{m.description}</p>}
-                </div>
-                <Button size="sm" variant="royal" asChild>
-                  <a href={m.meeting_url} target="_blank" rel="noopener noreferrer">
-                    Join Meeting <ExternalLink className="h-3.5 w-3.5" />
+              <div key={m.id} className="space-y-3 px-5 py-4 text-sm">
+                {m.materials_url && (
+                  <a
+                    href={m.materials_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block overflow-hidden rounded-lg border border-border bg-white"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={m.materials_url}
+                      alt={m.title}
+                      className="max-h-64 w-full object-contain"
+                    />
                   </a>
-                </Button>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-foreground">{m.title}</span>
+                      {m.status === "live" && <Badge variant="success">Live Now</Badge>}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatDateTime(m.scheduled_start)} &rarr; {formatDateTime(m.scheduled_end)}
+                    </div>
+                    {m.description && (
+                      <p className="whitespace-pre-line text-xs text-muted-foreground">{m.description}</p>
+                    )}
+                  </div>
+                  <Button size="sm" variant="royal" asChild>
+                    <a href={m.meeting_url} target="_blank" rel="noopener noreferrer">
+                      Join Meeting <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </Button>
+                </div>
               </div>
             ))}
           </CardContent>

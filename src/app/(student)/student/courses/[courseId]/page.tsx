@@ -30,7 +30,7 @@ export default async function StudentCourseDetailPage({ params }: { params: { co
       .order("sort_order"),
     supabase
       .from("meetings")
-      .select("id, title, description, scheduled_start, scheduled_end, meeting_url, status")
+      .select("id, title, description, scheduled_start, scheduled_end, meeting_url, materials_url, status")
       .eq("course_id", params.courseId)
       .neq("status", "cancelled")
       .order("scheduled_start", { ascending: false })

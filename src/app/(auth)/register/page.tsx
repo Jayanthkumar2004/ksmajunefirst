@@ -96,19 +96,19 @@ export default function RegisterPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="fullName">Full Name</Label>
-              <Input id="fullName" placeholder="Aarav Sharma" {...register("fullName")} />
+              <Input id="fullName" placeholder="Enter your full name" {...register("fullName")} />
               {errors.fullName && <p className="text-xs text-destructive">{errors.fullName.message}</p>}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="email">Email Address</Label>
-              <Input id="email" type="email" placeholder="you@example.com" {...register("email")} />
+              <Input id="email" type="email" placeholder="Enter your email address" {...register("email")} />
               {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="phone">Phone (Optional)</Label>
-              <Input id="phone" placeholder="+91 98765 43210" {...register("phone")} />
+              <Input id="phone" placeholder="Enter your phone number" {...register("phone")} />
             </div>
 
             <div className="space-y-1.5">
