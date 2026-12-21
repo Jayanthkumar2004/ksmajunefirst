@@ -100,8 +100,8 @@ export function CoursePlayerClient({
     <div className="space-y-5">
       {/* Live Course Meetings */}
       {meetings.length > 0 && (
-        <Card className="border-border">
-          <CardHeader className="pb-3">
+        <Card className="overflow-hidden border-border">
+          <CardHeader className="p-4 pb-3 sm:p-6 sm:pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <Calendar className="h-4 w-4 text-primary" /> Live Class &amp; Meeting Links
             </CardTitle>
@@ -109,7 +109,7 @@ export function CoursePlayerClient({
           </CardHeader>
           <CardContent className="divide-y divide-border p-0">
             {meetings.map((m) => (
-              <div key={m.id} className="space-y-3 px-5 py-4 text-sm">
+              <div key={m.id} className="space-y-3 px-4 py-4 text-sm sm:px-5">
                 {m.materials_url && (
                   <a
                     href={m.materials_url}
@@ -125,20 +125,20 @@ export function CoursePlayerClient({
                     />
                   </a>
                 )}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-foreground">{m.title}</span>
+                      <span className="break-words font-semibold text-foreground">{m.title}</span>
                       {m.status === "live" && <Badge variant="success">Live Now</Badge>}
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {formatDateTime(m.scheduled_start)} &rarr; {formatDateTime(m.scheduled_end)}
                     </div>
                     {m.description && (
-                      <p className="whitespace-pre-line text-xs text-muted-foreground">{m.description}</p>
+                      <p className="whitespace-pre-line break-words text-xs text-muted-foreground">{m.description}</p>
                     )}
                   </div>
-                  <Button size="sm" variant="royal" asChild>
+                  <Button size="sm" variant="royal" className="w-full sm:w-auto sm:shrink-0" asChild>
                     <a href={m.meeting_url} target="_blank" rel="noopener noreferrer">
                       Join Meeting <ExternalLink className="h-3.5 w-3.5" />
                     </a>
@@ -158,24 +158,25 @@ export function CoursePlayerClient({
         const doneCount = modLessons.filter((l) => completed.has(l.id)).length;
 
         return (
-          <Card key={mod.id} className="border-border">
-            <CardHeader>
+          <Card key={mod.id} className="overflow-hidden border-border">
+            <CardHeader className="p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary">Module {idx + 1}</Badge>
-                  <CardTitle className="text-base">{mod.title}</CardTitle>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Badge variant="secondary" className="shrink-0">Module {idx + 1}</Badge>
+                  <CardTitle className="break-words text-base">{mod.title}</CardTitle>
                 </div>
                 <Badge
                   variant={
                     doneCount === modLessons.length && modLessons.length > 0 ? "success" : "outline"
                   }
+                  className="shrink-0"
                 >
                   {doneCount}/{modLessons.length} completed
                 </Badge>
               </div>
-              {mod.description && <CardDescription>{mod.description}</CardDescription>}
+              {mod.description && <CardDescription className="break-words">{mod.description}</CardDescription>}
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-3 p-4 pt-0 sm:p-6 sm:pt-0">
               {modLessons.length === 0 ? (
                 <p className="text-xs text-muted-foreground">No published content in this module yet.</p>
               ) : (
@@ -194,12 +195,12 @@ export function CoursePlayerClient({
                   return (
                     <div
                       key={lesson.id}
-                      className={`space-y-3 rounded-xl border p-4 transition-colors ${
+                      className={`space-y-3 overflow-hidden rounded-xl border p-3.5 transition-colors sm:p-4 ${
                         isDone ? "border-success/30 bg-success/[0.06]" : "border-border bg-surface"
                       }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
                           <button
                             type="button"
                             disabled={toggling === lesson.id}
@@ -213,23 +214,25 @@ export function CoursePlayerClient({
                               <Circle className="h-5 w-5 text-muted-foreground" />
                             )}
                           </button>
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-                              <Icon className="h-4 w-4 shrink-0 text-primary" />
-                              <span>{lesson.title}</span>
-                              {lesson.is_required && (
-                                <Badge variant="outline" className="text-[10px]">
-                                  Required
-                                </Badge>
-                              )}
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex items-start gap-2 text-sm font-semibold leading-snug text-foreground">
+                              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className="break-words">{lesson.title}</span>
+                                {lesson.is_required && (
+                                  <Badge variant="outline" className="shrink-0 text-[10px]">
+                                    Required
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
                             {lesson.description && (
-                              <p className="text-xs text-muted-foreground">{lesson.description}</p>
+                              <p className="break-words text-xs text-muted-foreground">{lesson.description}</p>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
                           {lesson.lesson_type === "video" && lesson.video_url && (
                             <>
                               {ytEmbed && (
@@ -237,25 +240,38 @@ export function CoursePlayerClient({
                                   type="button"
                                   size="sm"
                                   variant="royal"
+                                  className="flex-1 sm:flex-initial"
                                   onClick={() =>
                                     setOpenVideoId((prev) => (prev === lesson.id ? null : lesson.id))
                                   }
                                 >
-                                  <PlayCircle className="h-3.5 w-3.5" />
+                                  <PlayCircle className="h-3.5 w-3.5 shrink-0" />
                                   {openVideoId === lesson.id ? "Hide Video" : "Watch Video"}
                                 </Button>
                               )}
-                              <Button type="button" size="sm" variant="outline" asChild>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="flex-1 sm:flex-initial"
+                                asChild
+                              >
                                 <a href={lesson.video_url} target="_blank" rel="noopener noreferrer">
-                                  Open <ExternalLink className="h-3.5 w-3.5" />
+                                  Open <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                                 </a>
                               </Button>
                             </>
                           )}
                           {lesson.lesson_type === "external" && lesson.external_url && (
-                            <Button type="button" size="sm" variant="royal" asChild>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="royal"
+                              className="w-full sm:w-auto"
+                              asChild
+                            >
                               <a href={lesson.external_url} target="_blank" rel="noopener noreferrer">
-                                <Video className="h-3.5 w-3.5" /> Watch Recording
+                                <Video className="h-3.5 w-3.5 shrink-0" /> Watch Recording
                               </a>
                             </Button>
                           )}
@@ -264,11 +280,12 @@ export function CoursePlayerClient({
                               type="button"
                               size="sm"
                               variant="outline"
+                              className="w-full sm:w-auto"
                               onClick={() =>
                                 setOpenNotesId((prev) => (prev === lesson.id ? null : lesson.id))
                               }
                             >
-                              <FileText className="h-3.5 w-3.5" />
+                              <FileText className="h-3.5 w-3.5 shrink-0" />
                               {openNotesId === lesson.id ? "Hide Notes" : "Read Notes"}
                             </Button>
                           )}
@@ -292,7 +309,7 @@ export function CoursePlayerClient({
                       {lesson.lesson_type === "article" &&
                         lesson.content_markdown &&
                         openNotesId === lesson.id && (
-                          <div className="whitespace-pre-wrap rounded-lg border border-border bg-elevated/40 p-4 text-sm leading-relaxed text-foreground">
+                          <div className="whitespace-pre-wrap break-words rounded-lg border border-border bg-elevated/40 p-3.5 text-sm leading-relaxed text-foreground sm:p-4">
                             {lesson.content_markdown}
                           </div>
                         )}
@@ -308,37 +325,37 @@ export function CoursePlayerClient({
                             return (
                               <div
                                 key={res.id}
-                                className="space-y-2 rounded-lg border border-border bg-elevated/35 p-3"
+                                className="space-y-2.5 overflow-hidden rounded-lg border border-border bg-elevated/35 p-3"
                               >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex min-w-0 items-center gap-2 text-xs">
-                                    <Badge variant="secondary" className="text-[10px]">
+                                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                  <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
+                                    <Badge variant="secondary" className="shrink-0 text-[10px]">
                                       {fileTypeLabel(res.storage_path ?? res.title, res.resource_type)}
                                     </Badge>
-                                    <span className="truncate font-medium text-foreground">
+                                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">
                                       {res.title}
                                     </span>
                                     {res.file_size_bytes ? (
-                                      <span className="text-muted-foreground">
+                                      <span className="shrink-0 whitespace-nowrap text-muted-foreground">
                                         ({formatBytes(res.file_size_bytes)})
                                       </span>
                                     ) : null}
                                   </div>
                                   {url && (
-                                    <div className="flex shrink-0 items-center gap-1.5">
+                                    <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:shrink-0 sm:flex-nowrap">
                                       {isPdf && (
                                         <Button
                                           type="button"
                                           size="sm"
                                           variant="outline"
-                                          className="h-7 px-2 text-xs"
+                                          className="h-8 flex-1 px-2 text-xs sm:h-7 sm:flex-initial"
                                           onClick={() =>
                                             setPreviewPdfId((prev) =>
                                               prev === res.id ? null : res.id,
                                             )
                                           }
                                         >
-                                          <Eye className="h-3.5 w-3.5" />
+                                          <Eye className="h-3.5 w-3.5 shrink-0" />
                                           {previewPdfId === res.id ? "Hide" : "Preview"}
                                         </Button>
                                       )}
@@ -346,18 +363,18 @@ export function CoursePlayerClient({
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        className="h-7 px-2 text-xs"
+                                        className="h-8 flex-1 px-2 text-xs sm:h-7 sm:flex-initial"
                                         asChild
                                       >
                                         <a href={url} target="_blank" rel="noopener noreferrer">
-                                          <ExternalLink className="h-3.5 w-3.5" /> Open
+                                          <ExternalLink className="h-3.5 w-3.5 shrink-0" /> Open
                                         </a>
                                       </Button>
                                       <Button
                                         type="button"
                                         size="sm"
                                         variant="royal"
-                                        className="h-7 px-2 text-xs"
+                                        className="h-8 flex-1 px-2 text-xs sm:h-7 sm:flex-initial"
                                         asChild
                                       >
                                         <a
@@ -366,7 +383,7 @@ export function CoursePlayerClient({
                                           rel="noopener noreferrer"
                                           download={res.title}
                                         >
-                                          <Download className="h-3.5 w-3.5" /> Download
+                                          <Download className="h-3.5 w-3.5 shrink-0" /> Download
                                         </a>
                                       </Button>
                                     </div>
