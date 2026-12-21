@@ -109,10 +109,10 @@ function LoginFormInner() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="email">Email Address</Label>
-              <Input id="email" type="email" autoComplete="email" placeholder="Enter your email address" {...register("email")} />
+              <Input id="email" type="email" autoComplete="off" placeholder="Enter your email address" {...register("email")} />
               {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
             </div>
 
@@ -123,7 +123,7 @@ function LoginFormInner() {
                   Forgot password?
                 </Link>
               </div>
-              <Input id="password" type="password" autoComplete="current-password" placeholder="••••••••" {...register("password")} />
+              <Input id="password" type="password" autoComplete="new-password" placeholder="Enter your password" {...register("password")} />
               {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
             </div>
 

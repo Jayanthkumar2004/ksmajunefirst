@@ -162,9 +162,15 @@ export async function updateSession(request: NextRequest) {
           response = NextResponse.next({
             request: { headers: requestHeaders },
           });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
+          cookiesToSet.forEach(({ name, value, options }) => {
+            const isDeleting = value === "" || options?.maxAge === 0;
+            const cookieOptions: CookieOptions = { ...options, path: options?.path ?? "/" };
+            if (!isDeleting) {
+              delete cookieOptions.maxAge;
+              delete cookieOptions.expires;
+            }
+            response.cookies.set(name, value, cookieOptions);
+          });
         },
       },
     },

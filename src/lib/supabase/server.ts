@@ -14,7 +14,13 @@ export function createSupabaseServerClient() {
       setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
         try {
           cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
+            const isDeleting = value === "" || options?.maxAge === 0;
+            const cookieOptions: CookieOptions = { ...options, path: options?.path ?? "/" };
+            if (!isDeleting) {
+              delete cookieOptions.maxAge;
+              delete cookieOptions.expires;
+            }
+            cookieStore.set(name, value, cookieOptions);
           });
         } catch {
           // Called from a Server Component where setting cookies is ignored.
