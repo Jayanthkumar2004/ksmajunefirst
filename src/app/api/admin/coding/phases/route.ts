@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const createPhaseSchema = z.object({
   name: z.string().trim().min(2, "Phase name is required").max(120),
-  description: z.string().trim().max(1000).optional().or(z.literal("")),
+  description: z.string().trim().max(1000).nullable().optional().or(z.literal("")),
   difficulty: z.enum(["easy", "medium", "hard"]).default("easy"),
   sortOrder: z.number().int().min(0).max(10000).optional(),
   isEnabled: z.boolean().default(true),
