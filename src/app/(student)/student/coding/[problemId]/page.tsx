@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { isCodeExecutionConfigured } from "@/lib/env";
 import { CodingWorkspace } from "@/components/coding/coding-workspace";
 import type { CodingLanguage } from "@/types/domain";
@@ -21,7 +22,7 @@ export default async function SolveCodingProblemPage({ params }: { params: { pro
     .eq("id", params.problemId)
     .single();
 
-  if (probRes.error && /column .* (is_enabled|deleted_at|phase_id)/i.test(probRes.error.message)) {
+  if (isMissingSchemaError(probRes.error)) {
     probRes = (await supabase
       .from("coding_problems")
       .select(

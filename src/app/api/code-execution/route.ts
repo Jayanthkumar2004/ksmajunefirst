@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { getCodeExecutionService } from "@/lib/services/code-execution";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 import { checkRateLimit } from "@/lib/services/rate-limit";
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
     .eq("id", problemId)
     .single();
 
-  if (probRes.error && /column .* (is_enabled|deleted_at|phase_id)/i.test(probRes.error.message)) {
+  if (isMissingSchemaError(probRes.error)) {
     probRes = (await problemReader
       .from("coding_problems")
       .select("id, title, supported_languages, time_limit_seconds, memory_limit_kb, total_marks, is_published")

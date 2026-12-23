@@ -1,5 +1,6 @@
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import {
   AdminAssignmentsManager,
   type AdminAssignmentRow,
@@ -22,10 +23,7 @@ export default async function AdminAssignmentsPage() {
     .order("due_date", { ascending: true });
 
   let migrationRequired = false;
-  if (
-    assignRes.error &&
-    /column .* (is_enabled|password_enabled|deleted_at)/i.test(assignRes.error.message)
-  ) {
+  if (isMissingSchemaError(assignRes.error)) {
     migrationRequired = true;
     assignRes = (await supabase
       .from("assignments")

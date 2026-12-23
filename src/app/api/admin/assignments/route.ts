@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
 import { hashAssignmentPassword } from "@/lib/security/assignment-password";
 
@@ -78,10 +79,7 @@ export async function POST(request: NextRequest) {
 
   let res = await admin.from("assignments").insert(extendedPayload).select("*").single();
   let migrationWarning: string | null = null;
-  if (
-    res.error &&
-    /column .* (is_enabled|password_enabled|access_password_hash|deleted_at)/i.test(res.error.message)
-  ) {
+  if (isMissingSchemaError(res.error)) {
     migrationWarning = "Run migration 0011 to enable assignment password protection & enable/disable flags.";
     res = await admin.from("assignments").insert(basePayload).select("*").single();
   }

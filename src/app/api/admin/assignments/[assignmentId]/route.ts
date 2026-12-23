@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
 import { hashAssignmentPassword } from "@/lib/security/assignment-password";
 
@@ -218,10 +219,7 @@ export async function PATCH(
     .select("*")
     .single();
 
-  if (
-    updRes.error &&
-    /column .* (is_enabled|password_enabled|access_password_hash|deleted_at)/i.test(updRes.error.message)
-  ) {
+  if (isMissingSchemaError(updRes.error)) {
     const stripped = { ...updates };
     delete stripped.is_enabled;
     delete stripped.password_enabled;
@@ -312,7 +310,7 @@ export async function DELETE(
     })
     .eq("id", params.assignmentId);
 
-  if (softRes.error && /column .* (deleted_at|is_enabled)/i.test(softRes.error.message)) {
+  if (isMissingSchemaError(softRes.error)) {
     const { count } = await admin
       .from("assignment_submissions")
       .select("id", { count: "exact", head: true })

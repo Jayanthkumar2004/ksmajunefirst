@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 import { getUnlockCookieName, verifyUnlockToken } from "@/lib/security/assignment-password";
 import {
@@ -27,10 +28,7 @@ export default async function StudentAssignmentsPage() {
     .is("deleted_at", null)
     .order("due_date", { ascending: true });
 
-  if (
-    assignRes.error &&
-    /column .* (is_enabled|password_enabled|deleted_at)/i.test(assignRes.error.message)
-  ) {
+  if (isMissingSchemaError(assignRes.error)) {
     assignRes = (await supabase
       .from("assignments")
       .select("id, title, instructions, due_date, max_marks, allow_text, allow_file, allow_resubmission, assignment_resources(id, title, storage_path)")

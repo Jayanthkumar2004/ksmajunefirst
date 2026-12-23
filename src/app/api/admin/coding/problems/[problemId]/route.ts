@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
 
 export const runtime = "nodejs";
@@ -102,7 +103,7 @@ export async function PATCH(
       .select("*")
       .single();
 
-    if (updRes.error && /column .* (phase_id|sort_order|is_enabled)/i.test(updRes.error.message)) {
+    if (isMissingSchemaError(updRes.error)) {
       const stripped = { ...updates };
       delete stripped.phase_id;
       delete stripped.sort_order;
@@ -241,7 +242,7 @@ export async function DELETE(
     })
     .eq("id", params.problemId);
 
-  if (softRes.error && /column .* (deleted_at|is_enabled)/i.test(softRes.error.message)) {
+  if (isMissingSchemaError(softRes.error)) {
     // Fallback if migration 0011 hasn't been applied: unpublish instead of destroying submissions.
     const { count } = await admin
       .from("coding_submissions")

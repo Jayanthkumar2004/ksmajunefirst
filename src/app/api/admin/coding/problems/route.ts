@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
 import { safeSlug } from "@/lib/utils";
 
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
     .select("*")
     .single();
 
-  if (insertResult.error && /column .* (phase_id|sort_order|is_enabled)/i.test(insertResult.error.message)) {
+  if (isMissingSchemaError(insertResult.error)) {
     insertResult = await admin.from("coding_problems").insert(corePayload).select("*").single();
   }
 

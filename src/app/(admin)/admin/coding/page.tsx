@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isCodeExecutionConfigured } from "@/lib/env";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { computeDailyStreaks, toIstDayKey } from "@/lib/streaks";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -29,10 +30,7 @@ export default async function AdminCodingPage() {
     .order("created_at", { ascending: false });
 
   let migrationRequired = false;
-  if (
-    probRes.error &&
-    /column .* (is_enabled|phase_id|sort_order|deleted_at)/i.test(probRes.error.message)
-  ) {
+  if (isMissingSchemaError(probRes.error)) {
     migrationRequired = true;
     probRes = (await supabase
       .from("coding_problems")
@@ -71,7 +69,7 @@ export default async function AdminCodingPage() {
     supabase.from("student_streaks").select("student_id, current_streak, longest_streak, last_activity_date"),
   ]);
 
-  if (phasesRes.error && (phasesRes.error.code === "PGRST205" || phasesRes.error.message.includes("coding_phases"))) {
+  if (isMissingSchemaError(phasesRes.error)) {
     migrationRequired = true;
   }
 

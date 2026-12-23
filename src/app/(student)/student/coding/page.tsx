@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Code2, Layers } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,10 +43,7 @@ export default async function StudentCodingPage() {
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
 
-  if (
-    probRes.error &&
-    /column .* (phase_id|sort_order|is_enabled|deleted_at)/i.test(probRes.error.message)
-  ) {
+  if (isMissingSchemaError(probRes.error)) {
     probRes = (await supabase
       .from("coding_problems")
       .select("id, title, difficulty, total_marks, tags, supported_languages")
