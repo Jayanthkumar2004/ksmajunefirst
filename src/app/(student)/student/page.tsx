@@ -21,6 +21,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import {
+  CodingConsistencyTracker,
+  type AcceptedCodingSolve,
+} from "@/components/dashboard/coding-consistency-tracker";
 import { formatDateTime, formatPercentage } from "@/lib/utils";
 import { computeDailyStreaks, resolveEffectiveStreak, type StoredStreakRow } from "@/lib/streaks";
 import type { StudentDashboardStats } from "@/types/domain";
@@ -88,10 +92,10 @@ export default async function StudentDashboardPage() {
       .limit(300),
     supabase
       .from("coding_submissions")
-      .select("submitted_at")
+      .select("id, problem_id, verdict, submitted_at")
       .eq("student_id", session.userId)
       .order("submitted_at", { ascending: false })
-      .limit(300),
+      .limit(500),
     supabase
       .from("sql_submissions")
       .select("submitted_at")
@@ -141,7 +145,17 @@ export default async function StudentDashboardPage() {
   for (const r of (practiceActsRes.data ?? []) as Array<{ started_at: string; completed_at: string | null }>) {
     activityTimestamps.push(r.completed_at ?? r.started_at);
   }
-  for (const r of (codingActsRes.data ?? []) as Array<{ submitted_at: string }>) {
+  const codingSubs = (codingActsRes.data ?? []) as Array<{
+    id: string;
+    problem_id: string;
+    verdict: string;
+    submitted_at: string;
+  }>;
+  const acceptedCodingSolves: AcceptedCodingSolve[] = codingSubs
+    .filter((r) => r.verdict === "accepted")
+    .map(({ id, problem_id, submitted_at }) => ({ id, problem_id, submitted_at }));
+
+  for (const r of codingSubs) {
     activityTimestamps.push(r.submitted_at);
   }
   for (const r of (sqlActsRes.data ?? []) as Array<{ submitted_at: string }>) {
@@ -519,6 +533,12 @@ export default async function StudentDashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* 2.5. 30-DAY CODING CONSISTENCY TRACKER (Accepted coding solves only, IST) */}
+      <CodingConsistencyTracker
+        studentId={session.userId}
+        initialAccepted={acceptedCodingSolves}
+      />
 
       {/* 3. BOTTOM WORKSPACE — Optimized action-first order on mobile, exact Reference 2 split on desktop */}
       <div className="flex min-w-0 flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6">

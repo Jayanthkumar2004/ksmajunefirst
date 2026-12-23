@@ -23,7 +23,11 @@ export default async function AdminLeaderboardPage() {
           Monitor top performers, tie-breakers, and achievement badges across cohorts.
         </p>
       </div>
-      <LeaderboardTable entries={(data ?? []) as LeaderboardEntry[]} scopeLabel="Global" />
+      <LeaderboardTable
+        entries={(data ?? []) as LeaderboardEntry[]}
+        scopeLabel="Global"
+        adminResetEnabled
+      />
     </div>
   );
 }
