@@ -8,25 +8,6 @@ import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
-const PRACTICE_CATEGORIES = [
-  "Aptitude",
-  "Logical Reasoning",
-  "Quantitative Ability",
-  "Verbal Ability",
-  "Communication",
-  "Python",
-  "Java",
-  "C Programming",
-  "C++",
-  "Data Structures",
-  "Algorithms",
-  "SQL",
-  "HTML/CSS",
-  "JavaScript",
-  "Full Stack",
-  "AI and ML",
-];
-
 export default async function StudentPracticePage() {
   await requireRole(["super_admin", "admin", "student"]);
   const supabase = createSupabaseServerClient();
@@ -55,14 +36,6 @@ export default async function StudentPracticePage() {
         <p className="text-sm text-muted-foreground">
           Topic-wise drills, daily challenges, and coding practice sprints.
         </p>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {PRACTICE_CATEGORIES.map((cat) => (
-          <Badge key={cat} variant="outline" className="bg-surface px-3 py-1 text-xs">
-            {cat}
-          </Badge>
-        ))}
       </div>
 
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
