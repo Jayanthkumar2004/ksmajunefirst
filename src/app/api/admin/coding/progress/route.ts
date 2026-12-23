@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
-import { computeDailyStreaks, toIstDayKey } from "@/lib/streaks";
+import { computeDailyStreaks, resolveEffectiveStreak, toIstDayKey, type StoredStreakRow } from "@/lib/streaks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
       practiceActsRes,
       assignActsRes,
       lessonActsRes,
+      sqlActsRes,
       streakRowRes,
       problemsRes,
     ] = await Promise.all([
@@ -48,11 +49,17 @@ export async function GET(request: NextRequest) {
         .eq("student_id", studentId)
         .order("submitted_at", { ascending: false })
         .limit(100),
-      admin.from("exam_attempts").select("started_at, submitted_at").eq("student_id", studentId).limit(200),
-      admin.from("practice_attempts").select("started_at, completed_at").eq("student_id", studentId).limit(200),
-      admin.from("assignment_submissions").select("submitted_at").eq("student_id", studentId).limit(200),
-      admin.from("lesson_progress").select("updated_at, completed_at").eq("student_id", studentId).limit(200),
-      admin.from("student_streaks").select("*").eq("student_id", studentId).maybeSingle(),
+      admin.from("exam_attempts").select("started_at, submitted_at").eq("student_id", studentId).limit(300),
+      admin.from("practice_attempts").select("started_at, completed_at").eq("student_id", studentId).limit(300),
+      admin.from("assignment_submissions").select("submitted_at").eq("student_id", studentId).limit(300),
+      admin
+        .from("lesson_progress")
+        .select("completed_at")
+        .eq("student_id", studentId)
+        .eq("is_completed", true)
+        .limit(300),
+      admin.from("sql_submissions").select("submitted_at").eq("student_id", studentId).limit(300),
+      admin.from("student_streaks").select("current_streak, longest_streak, last_activity_date").eq("student_id", studentId).maybeSingle(),
       admin.from("coding_problems").select("id, title, difficulty, is_published"),
     ]);
 
@@ -89,8 +96,11 @@ export async function GET(request: NextRequest) {
     for (const a of (assignActsRes.data ?? []) as Array<{ submitted_at: string }>) {
       pushAct("Assignment Submission", a.submitted_at);
     }
-    for (const l of (lessonActsRes.data ?? []) as Array<{ updated_at: string; completed_at: string | null }>) {
-      pushAct("Lesson Progress", l.completed_at ?? l.updated_at);
+    for (const l of (lessonActsRes.data ?? []) as Array<{ completed_at: string | null }>) {
+      if (l.completed_at) pushAct("Lesson Completed", l.completed_at);
+    }
+    for (const sq of (sqlActsRes.data ?? []) as Array<{ submitted_at: string }>) {
+      pushAct("SQL Submission", sq.submitted_at);
     }
 
     activityItems.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
@@ -99,7 +109,8 @@ export async function GET(request: NextRequest) {
       : activityItems.slice(0, 60);
 
     const streakComputed = computeDailyStreaks(activityItems.map((a) => a.timestamp));
-    const storedStreak = streakRowRes.data as { current_streak: number; longest_streak: number } | null;
+    const storedStreak = streakRowRes.data as StoredStreakRow | null;
+    const effective = resolveEffectiveStreak(streakComputed, storedStreak);
     const totalProblems = ((problemsRes.data ?? []) as Array<{ is_published: boolean }>).filter((p) => p.is_published).length;
     const solvedSet = new Set(subs.filter((s) => s.verdict === "accepted").map((s) => s.problem_id));
 
@@ -113,14 +124,14 @@ export async function GET(request: NextRequest) {
         submissions: subs,
       },
       streak: {
-        currentStreak: storedStreak ? Math.max(storedStreak.current_streak, streakComputed.currentStreak) : streakComputed.currentStreak,
-        longestStreak: storedStreak ? Math.max(storedStreak.longest_streak, streakComputed.longestStreak) : streakComputed.longestStreak,
+        currentStreak: effective.currentStreak,
+        longestStreak: effective.longestStreak,
         computedCurrent: streakComputed.currentStreak,
         computedLongest: streakComputed.longestStreak,
         storedCurrent: storedStreak?.current_streak ?? null,
         storedLongest: storedStreak?.longest_streak ?? null,
-        activeToday: streakComputed.activeToday,
-        lastActivityDate: streakComputed.lastActivityDate,
+        activeToday: effective.activeToday,
+        lastActivityDate: effective.lastActivityDate,
       },
       activity: filteredActivity,
     });

@@ -2,7 +2,7 @@ import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isCodeExecutionConfigured } from "@/lib/env";
 import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
-import { computeDailyStreaks, toIstDayKey } from "@/lib/streaks";
+import { computeDailyStreaks, resolveEffectiveStreak, toIstDayKey, type StoredStreakRow } from "@/lib/streaks";
 import { Badge } from "@/components/ui/badge";
 import {
   AdminCodingManager,
@@ -48,6 +48,7 @@ export default async function AdminCodingPage() {
     practiceActsRes,
     assignActsRes,
     lessonActsRes,
+    sqlActsRes,
     storedStreaksRes,
   ] = await Promise.all([
     supabase
@@ -65,7 +66,12 @@ export default async function AdminCodingPage() {
     supabase.from("exam_attempts").select("student_id, started_at, submitted_at").limit(1000),
     supabase.from("practice_attempts").select("student_id, started_at, completed_at").limit(1000),
     supabase.from("assignment_submissions").select("student_id, submitted_at").limit(1000),
-    supabase.from("lesson_progress").select("student_id, updated_at, completed_at").limit(1000),
+    supabase
+      .from("lesson_progress")
+      .select("student_id, completed_at")
+      .eq("is_completed", true)
+      .limit(1000),
+    supabase.from("sql_submissions").select("student_id, submitted_at").limit(1000),
     supabase.from("student_streaks").select("student_id, current_streak, longest_streak, last_activity_date"),
   ]);
 
@@ -134,17 +140,15 @@ export default async function AdminCodingPage() {
     for (const r of (assignActsRes.data ?? []) as Array<{ student_id: string; submitted_at: string }>) {
       addActivity(r.student_id, r.submitted_at);
     }
-    for (const r of (lessonActsRes.data ?? []) as Array<{ student_id: string; updated_at: string; completed_at: string | null }>) {
-      addActivity(r.student_id, r.completed_at ?? r.updated_at);
+    for (const r of (lessonActsRes.data ?? []) as Array<{ student_id: string; completed_at: string | null }>) {
+      if (r.completed_at) addActivity(r.student_id, r.completed_at);
+    }
+    for (const r of (sqlActsRes.data ?? []) as Array<{ student_id: string; submitted_at: string }>) {
+      addActivity(r.student_id, r.submitted_at);
     }
 
-    const storedStreakMap = new Map<string, { current_streak: number; longest_streak: number; last_activity_date: string | null }>();
-    for (const st of (storedStreaksRes.data ?? []) as Array<{
-      student_id: string;
-      current_streak: number;
-      longest_streak: number;
-      last_activity_date: string | null;
-    }>) {
+    const storedStreakMap = new Map<string, StoredStreakRow>();
+    for (const st of (storedStreaksRes.data ?? []) as Array<StoredStreakRow & { student_id: string }>) {
       storedStreakMap.set(st.student_id, st);
     }
 
@@ -160,7 +164,7 @@ export default async function AdminCodingPage() {
       const completionPercent =
         totalPublishedProblems > 0 ? Math.round((solvedCount / totalPublishedProblems) * 100) : 0;
       const computed = computeDailyStreaks(timestampsByStudent.get(p.id) ?? []);
-      const stored = storedStreakMap.get(p.id);
+      const effective = resolveEffectiveStreak(computed, storedStreakMap.get(p.id));
       return {
         student_id: p.id,
         full_name: p.full_name,
@@ -172,10 +176,10 @@ export default async function AdminCodingPage() {
         total_problems: totalPublishedProblems,
         completion_percent: completionPercent,
         submission_count: subCountByStudent.get(p.id) ?? 0,
-        current_streak: stored ? Math.max(stored.current_streak, computed.currentStreak) : computed.currentStreak,
-        longest_streak: stored ? Math.max(stored.longest_streak, computed.longestStreak) : computed.longestStreak,
-        active_today: computed.activeToday,
-        last_activity_date: computed.lastActivityDate ?? stored?.last_activity_date ?? null,
+        current_streak: effective.currentStreak,
+        longest_streak: effective.longestStreak,
+        active_today: effective.activeToday,
+        last_activity_date: effective.lastActivityDate,
         active_days: Array.from(activeDaysByStudent.get(p.id) ?? []),
       };
     });

@@ -5,6 +5,7 @@ import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { getCodeExecutionService } from "@/lib/services/code-execution";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 import { checkRateLimit } from "@/lib/services/rate-limit";
+import { syncStudentStreakInDb } from "@/lib/streaks-server";
 import { codeRunSchema } from "@/lib/validations/schemas";
 import type { ExecutionVerdict } from "@/types/domain";
 
@@ -273,6 +274,8 @@ export async function POST(request: NextRequest) {
       p_description: `Accepted solution for: ${problem.title}`,
     });
   }
+
+  await syncStudentStreakInDb(admin, user.id);
 
   return NextResponse.json({
     submissionId: submission?.id ?? null,

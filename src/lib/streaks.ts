@@ -29,6 +29,12 @@ export interface StreakSummary {
   activeDays: string[]; // sorted DESC
 }
 
+export interface StoredStreakRow {
+  current_streak: number;
+  longest_streak: number;
+  last_activity_date: string | null;
+}
+
 export function computeDailyStreaks(
   timestamps: Array<string | null | undefined>,
 ): StreakSummary {
@@ -51,6 +57,7 @@ export function computeDailyStreaks(
   const yesterdayKey = addUtcDays(todayKey, -1);
   const activeToday = daySet.has(todayKey);
 
+  // Streak is alive ONLY if active today or yesterday (IST).
   let currentStreak = 0;
   let cursor = activeToday ? todayKey : daySet.has(yesterdayKey) ? yesterdayKey : null;
   while (cursor && daySet.has(cursor)) {
@@ -80,4 +87,44 @@ export function computeDailyStreaks(
     lastActivityDate: activeDays[0] ?? null,
     activeDays,
   };
+}
+
+/**
+ * Combine live computed IST activity streak with an optional stored row (e.g. from
+ * admin adjustment), properly expiring stale stored streaks whose last_activity_date
+ * is older than yesterday in IST.
+ */
+export function resolveEffectiveStreak(
+  computed: StreakSummary,
+  stored: StoredStreakRow | null | undefined,
+): {
+  currentStreak: number;
+  longestStreak: number;
+  activeToday: boolean;
+  lastActivityDate: string | null;
+} {
+  const todayKey = toIstDayKey(new Date())!;
+  const yesterdayKey = addUtcDays(todayKey, -1);
+
+  const storedAlive =
+    Boolean(stored?.last_activity_date) &&
+    (stored!.last_activity_date! === todayKey || stored!.last_activity_date! === yesterdayKey);
+
+  const storedCurrent = storedAlive ? Math.max(0, stored?.current_streak ?? 0) : 0;
+  const currentStreak = Math.max(computed.currentStreak, storedCurrent);
+  const longestStreak = Math.max(
+    computed.longestStreak,
+    stored?.longest_streak ?? 0,
+    currentStreak,
+  );
+
+  const activeToday =
+    computed.activeToday || (stored?.last_activity_date === todayKey && (stored?.current_streak ?? 0) > 0);
+
+  const lastActivityDate = [computed.lastActivityDate, stored?.last_activity_date ?? null]
+    .filter((d): d is string => Boolean(d))
+    .sort()
+    .pop() ?? null;
+
+  return { currentStreak, longestStreak, activeToday, lastActivityDate };
 }

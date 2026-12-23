@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { syncStudentStreakInDb } from "@/lib/streaks-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -246,6 +247,8 @@ export async function POST(request: NextRequest) {
       p_description: `Completed practice: ${setRow.title}`,
     });
   }
+
+  await syncStudentStreakInDb(admin, user.id);
 
   return NextResponse.json({
     attemptId: attempt.id,
