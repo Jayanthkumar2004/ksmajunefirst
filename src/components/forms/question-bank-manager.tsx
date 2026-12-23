@@ -298,10 +298,56 @@ export function QuestionBankManager({
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm("Remove this question from the bank?")) return;
+    const isLinked = linkedIds.has(id);
+    const confirmMsg = isLinked
+      ? "This question is used in an exam or practice set. Archive it from the Question Bank while preserving historical student responses?"
+      : "Remove this question from the bank?";
+    if (!window.confirm(confirmMsg)) return;
+
     const supabase = createSupabaseBrowserClient();
+
+    // Check historical references first to avoid a 409 Foreign Key Conflict (ON DELETE RESTRICT).
+    const [eqRes, erRes, prRes] = await Promise.all([
+      supabase.from("exam_questions").select("id", { count: "exact", head: true }).eq("question_id", id),
+      supabase.from("exam_responses").select("id", { count: "exact", head: true }).eq("question_id", id),
+      supabase.from("practice_responses").select("id", { count: "exact", head: true }).eq("question_id", id),
+    ]);
+
+    const refCount = (eqRes.count ?? 0) + (erRes.count ?? 0) + (prRes.count ?? 0);
+
+    if (refCount > 0) {
+      const { error: archErr } = await supabase
+        .from("questions")
+        .update({ is_active: false })
+        .eq("id", id);
+
+      if (archErr) {
+        toast.error(archErr.message);
+        return;
+      }
+
+      setQuestions((prev) => prev.filter((q) => q.id !== id));
+      if (editingId === id) resetForm();
+      toast.success("Question archived from bank (historical exam & practice responses preserved).");
+      return;
+    }
+
     const { error } = await supabase.from("questions").delete().eq("id", id);
     if (error) {
+      if (error.code === "23503") {
+        const { error: archErr } = await supabase
+          .from("questions")
+          .update({ is_active: false })
+          .eq("id", id);
+        if (archErr) {
+          toast.error(archErr.message);
+          return;
+        }
+        setQuestions((prev) => prev.filter((q) => q.id !== id));
+        if (editingId === id) resetForm();
+        toast.success("Question archived from bank (historical exam & practice responses preserved).");
+        return;
+      }
       toast.error(error.message);
       return;
     }

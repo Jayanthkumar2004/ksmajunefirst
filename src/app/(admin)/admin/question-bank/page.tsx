@@ -18,6 +18,7 @@ export default async function AdminQuestionBankPage() {
       .select(
         "id, question_type, prompt, code_snippet, difficulty, subject, topic, default_marks, default_negative_marks, correct_answer_text, explanation, question_options(id, option_text, is_correct, sort_order)",
       )
+      .eq("is_active", true)
       .order("created_at", { ascending: false })
       .limit(100),
     supabase.from("practice_sets").select("id, title, question_ids").order("created_at", { ascending: false }),
