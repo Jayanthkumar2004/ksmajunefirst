@@ -35,6 +35,7 @@ const patchUserSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("reset_password_link"),
+    sendEmail: z.boolean().optional(),
   }),
 ]);
 
@@ -229,25 +230,40 @@ export async function PATCH(
   }
 
   if (payload.action === "reset_password_link") {
+    const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/reset-password`;
+    let emailSent = false;
+    let emailError: string | null = null;
+
+    if (payload.sendEmail) {
+      const { error: mailErr } = await admin.auth.resetPasswordForEmail(prev.email, {
+        redirectTo,
+      });
+      if (!mailErr) {
+        emailSent = true;
+      } else {
+        emailError = mailErr.message;
+      }
+    }
+
     const { data: linkData, error } = await admin.auth.admin.generateLink({
       type: "recovery",
       email: prev.email,
-      options: {
-        redirectTo: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/reset-password`,
-      },
+      options: { redirectTo },
     });
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error && !emailSent) return NextResponse.json({ error: error.message }, { status: 400 });
 
     await writeAuditLog({
       actorId: auth.ctx.userId,
-      action: "PASSWORD_RESET_LINK_GENERATED",
+      action: emailSent ? "PASSWORD_RESET_EMAIL_SENT" : "PASSWORD_RESET_LINK_GENERATED",
       entityType: "profiles",
       entityId: targetId,
     });
 
     return NextResponse.json({
       ok: true,
-      recoveryLink: linkData.properties?.action_link ?? null,
+      emailSent,
+      emailError,
+      recoveryLink: linkData?.properties?.action_link ?? null,
     });
   }
 

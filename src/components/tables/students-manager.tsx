@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import {
   Ban,
   Download,
+  Eye,
+  Flame,
   KeyRound,
   Loader2,
   Pencil,
@@ -21,9 +23,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { buildCsv, formatDate } from "@/lib/utils";
+import { buildCsv, formatDate, formatDateTime } from "@/lib/utils";
 
 export interface StudentRow {
   id: string;
@@ -92,6 +94,51 @@ export function StudentsManager({
   const [banType, setBanType] = useState<"temporary" | "permanent">("temporary");
   const [banReason, setBanReason] = useState("");
   const [banUntil, setBanUntil] = useState("");
+
+  // Profile / Coding Progress & Streak modal
+  const [viewingStudent, setViewingStudent] = useState<StudentRow | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [studentMetrics, setStudentMetrics] = useState<{
+    coding: {
+      solvedCount: number;
+      unsolvedCount: number;
+      totalPublishedProblems: number;
+      completionPercent: number;
+      submissions: Array<{
+        id: string;
+        language: string;
+        verdict: string;
+        passed_tests: number;
+        total_tests: number;
+        score_awarded: number;
+        submitted_at: string;
+        coding_problems: { title: string } | null;
+      }>;
+    };
+    streak: {
+      currentStreak: number;
+      longestStreak: number;
+      activeToday: boolean;
+    };
+    activity: Array<{ type: string; timestamp: string; day: string }>;
+  } | null>(null);
+
+  const openProfileView = async (s: StudentRow) => {
+    setViewingStudent(s);
+    setStudentMetrics(null);
+    setProfileLoading(true);
+    try {
+      const res = await fetch(`/api/admin/coding/progress?studentId=${s.id}`);
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Could not load student progress");
+        return;
+      }
+      setStudentMetrics(data);
+    } finally {
+      setProfileLoading(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -294,16 +341,20 @@ export function StudentsManager({
       const res = await fetch(`/api/admin/users/${s.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reset_password_link" }),
+        body: JSON.stringify({ action: "reset_password_link", sendEmail: true }),
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || "Could not generate reset link");
+        toast.error(data.error || "Could not send password reset link");
         return;
       }
       if (data.recoveryLink && navigator.clipboard) {
         await navigator.clipboard.writeText(data.recoveryLink).catch(() => null);
-        toast.success("Secure password recovery link copied to clipboard!");
+      }
+      if (data.emailSent) {
+        toast.success("Password reset email sent (link also copied to clipboard)");
+      } else if (data.recoveryLink) {
+        toast.success("Recovery link copied to clipboard (email SMTP unavailable)");
       } else {
         toast.success("Recovery link generated (audit logged)");
       }
@@ -448,7 +499,7 @@ export function StudentsManager({
                 <th className="py-3 pr-4">Courses</th>
                 <th className="py-3 pr-4">Status</th>
                 <th className="py-3 pr-4">Joined</th>
-                {canManage && <th className="py-3 text-right">Actions</th>}
+                <th className="py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -486,78 +537,88 @@ export function StudentsManager({
                     </td>
                     <td className="py-3 pr-4">{statusBadge(s.status)}</td>
                     <td className="py-3 pr-4 text-xs text-muted-foreground">{formatDate(s.created_at)}</td>
-                    {canManage && (
-                      <td className="py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <Button variant="ghost" size="icon" title="Edit student" onClick={() => openEdit(s)}>
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Generate password reset link"
-                            disabled={busyId === s.id}
-                            onClick={() => void handleResetPassword(s)}
-                          >
-                            <KeyRound className="h-3.5 w-3.5 text-blue-600" />
-                          </Button>
-                          {s.status === "banned" || s.status === "suspended" ? (
+                    <td className="py-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="View profile, coding progress & streaks"
+                          onClick={() => void openProfileView(s)}
+                        >
+                          <Eye className="h-3.5 w-3.5 text-primary" />
+                        </Button>
+                        {canManage && (
+                          <>
+                            <Button variant="ghost" size="icon" title="Edit student" onClick={() => openEdit(s)}>
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
                             <Button
                               variant="ghost"
                               size="icon"
-                              title="Unban / restore"
+                              title="Send password reset link"
                               disabled={busyId === s.id}
-                              onClick={() => void handleUnban(s)}
+                              onClick={() => void handleResetPassword(s)}
                             >
-                              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                              <KeyRound className="h-3.5 w-3.5 text-blue-600" />
                             </Button>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title="Ban or suspend"
-                              disabled={busyId === s.id}
-                              onClick={() => setBanning(s)}
-                            >
-                              <Ban className="h-3.5 w-3.5 text-amber-600" />
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title={s.is_active ? "Deactivate" : "Reactivate"}
-                            disabled={busyId === s.id}
-                            onClick={() => void handleToggleActive(s)}
-                          >
-                            {s.is_active ? (
-                              <UserX className="h-3.5 w-3.5 text-slate-600" />
+                            {s.status === "banned" || s.status === "suspended" ? (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title="Unban / restore"
+                                disabled={busyId === s.id}
+                                onClick={() => void handleUnban(s)}
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                              </Button>
                             ) : (
-                              <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title="Ban or suspend"
+                                disabled={busyId === s.id}
+                                onClick={() => setBanning(s)}
+                              >
+                                <Ban className="h-3.5 w-3.5 text-amber-600" />
+                              </Button>
                             )}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Soft delete"
-                            disabled={busyId === s.id}
-                            onClick={() => void handleDelete(s, false)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                          </Button>
-                          {isSuperAdmin && (
                             <Button
                               variant="ghost"
-                              size="sm"
-                              className="h-7 px-2 text-[10px] text-destructive hover:bg-destructive/10"
+                              size="icon"
+                              title={s.is_active ? "Deactivate" : "Reactivate"}
                               disabled={busyId === s.id}
-                              onClick={() => void handleDelete(s, true)}
+                              onClick={() => void handleToggleActive(s)}
                             >
-                              Purge
+                              {s.is_active ? (
+                                <UserX className="h-3.5 w-3.5 text-slate-600" />
+                              ) : (
+                                <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                              )}
                             </Button>
-                          )}
-                        </div>
-                      </td>
-                    )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Soft delete"
+                              disabled={busyId === s.id}
+                              onClick={() => void handleDelete(s, false)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                            </Button>
+                            {isSuperAdmin && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2 text-[10px] text-destructive hover:bg-destructive/10"
+                                disabled={busyId === s.id}
+                                onClick={() => void handleDelete(s, true)}
+                              >
+                                Purge
+                              </Button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
@@ -674,6 +735,151 @@ export function StudentsManager({
                   <Button type="submit" variant="royal" disabled={busyId === editing.id}>Save Changes</Button>
                 </div>
               </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* VIEW STUDENT PROFILE, CODING PROGRESS & STREAKS MODAL */}
+      {viewingStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="custom-scrollbar max-h-[90vh] w-full max-w-2xl overflow-y-auto">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-4">
+              <div className="flex items-center gap-3">
+                <UserAvatar src={viewingStudent.avatar_url} name={viewingStudent.full_name} size="md" />
+                <div>
+                  <CardTitle>{viewingStudent.full_name}</CardTitle>
+                  <CardDescription>{viewingStudent.email}</CardDescription>
+                </div>
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => setViewingStudent(null)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-5 text-xs">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-muted-foreground">Status</div>
+                  <div className="mt-1">{statusBadge(viewingStudent.status)}</div>
+                </div>
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-muted-foreground">Phone</div>
+                  <div className="mt-1 font-medium text-foreground">{viewingStudent.phone || "Not provided"}</div>
+                </div>
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-muted-foreground">Joined</div>
+                  <div className="mt-1 font-medium text-foreground">{formatDate(viewingStudent.created_at)}</div>
+                </div>
+              </div>
+
+              {viewingStudent.bio && (
+                <div className="rounded-lg border border-border bg-elevated/30 p-3">
+                  <div className="font-semibold text-foreground">Bio / Notes</div>
+                  <p className="mt-1 text-muted-foreground">{viewingStudent.bio}</p>
+                </div>
+              )}
+
+              {profileLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                </div>
+              ) : studentMetrics ? (
+                <>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="rounded-lg border border-border p-3">
+                      <div className="text-muted-foreground">Coding Solved</div>
+                      <div className="mt-0.5 text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                        {studentMetrics.coding.solvedCount}/{studentMetrics.coding.totalPublishedProblems}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-border p-3">
+                      <div className="text-muted-foreground">Completion</div>
+                      <div className="mt-0.5 text-lg font-bold">{studentMetrics.coding.completionPercent}%</div>
+                    </div>
+                    <div className="rounded-lg border border-border p-3">
+                      <div className="text-muted-foreground">Daily Streak</div>
+                      <div className="mt-0.5 flex items-center gap-1 text-lg font-bold">
+                        <Flame className="h-4 w-4 text-amber-500" /> {studentMetrics.streak.currentStreak}d
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-border p-3">
+                      <div className="text-muted-foreground">Longest Streak</div>
+                      <div className="mt-0.5 text-lg font-bold">{studentMetrics.streak.longestStreak}d</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="font-semibold uppercase tracking-wide text-muted-foreground">
+                      Recent Coding Submissions ({studentMetrics.coding.submissions.length})
+                    </div>
+                    <div className="max-h-44 overflow-y-auto rounded-lg border border-border divide-y divide-border">
+                      {studentMetrics.coding.submissions.length === 0 ? (
+                        <p className="p-3 text-center text-muted-foreground">No coding submissions yet.</p>
+                      ) : (
+                        studentMetrics.coding.submissions.slice(0, 15).map((sub) => (
+                          <div key={sub.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                            <div className="min-w-0">
+                              <div className="truncate font-medium text-foreground">
+                                {sub.coding_problems?.title ?? "Problem"}
+                              </div>
+                              <div className="text-[10px] text-muted-foreground">
+                                {sub.language.toUpperCase()} &middot; {sub.passed_tests}/{sub.total_tests} tests &middot; {formatDateTime(sub.submitted_at)}
+                              </div>
+                            </div>
+                            <Badge variant={sub.verdict === "accepted" ? "success" : "destructive"}>
+                              {sub.verdict.replace(/_/g, " ")}
+                            </Badge>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="font-semibold uppercase tracking-wide text-muted-foreground">
+                      Recent Daily Activity
+                    </div>
+                    <div className="max-h-36 overflow-y-auto rounded-lg border border-border divide-y divide-border">
+                      {studentMetrics.activity.length === 0 ? (
+                        <p className="p-3 text-center text-muted-foreground">No learning activity recorded yet.</p>
+                      ) : (
+                        studentMetrics.activity.slice(0, 12).map((act, i) => (
+                          <div key={`${act.timestamp}-${i}`} className="flex items-center justify-between px-3 py-2">
+                            <span className="font-medium text-foreground">{act.type}</span>
+                            <span className="text-muted-foreground">{formatDateTime(act.timestamp)}</span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : null}
+
+              {canManage && (
+                <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busyId === viewingStudent.id}
+                    onClick={() => void handleResetPassword(viewingStudent)}
+                  >
+                    <KeyRound className="h-3.5 w-3.5" /> Send Password Reset
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="royal"
+                    size="sm"
+                    onClick={() => {
+                      const target = viewingStudent;
+                      setViewingStudent(null);
+                      openEdit(target);
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit Profile
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

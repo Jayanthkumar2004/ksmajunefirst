@@ -67,17 +67,50 @@ export async function POST(request: NextRequest) {
   // For Run mode, read published problem metadata using the authenticated user's RLS client
   // so Run Code works even if SUPABASE_SERVICE_ROLE_KEY hasn't been configured yet.
   const problemReader = hasAdminKey ? createSupabaseAdminClient() : supabase;
-  const { data: problem, error: probErr } = await problemReader
+  let probRes = await problemReader
     .from("coding_problems")
-    .select("id, title, supported_languages, time_limit_seconds, memory_limit_kb, total_marks, is_published")
+    .select("id, title, supported_languages, time_limit_seconds, memory_limit_kb, total_marks, is_published, is_enabled, deleted_at, phase_id")
     .eq("id", problemId)
     .single();
 
-  if (probErr || !problem || !problem.is_published) {
+  if (probRes.error && /column .* (is_enabled|deleted_at|phase_id)/i.test(probRes.error.message)) {
+    probRes = (await problemReader
+      .from("coding_problems")
+      .select("id, title, supported_languages, time_limit_seconds, memory_limit_kb, total_marks, is_published")
+      .eq("id", problemId)
+      .single()) as typeof probRes;
+  }
+
+  const problem = probRes.data as {
+    id: string;
+    title: string;
+    supported_languages: string[];
+    time_limit_seconds: number;
+    memory_limit_kb: number;
+    total_marks: number;
+    is_published: boolean;
+    is_enabled?: boolean;
+    deleted_at?: string | null;
+    phase_id?: string | null;
+  } | null;
+  const probErr = probRes.error;
+
+  if (probErr || !problem || !problem.is_published || problem.is_enabled === false || problem.deleted_at) {
     return NextResponse.json(
-      { error: probErr?.message || "Coding problem not found" },
+      { error: probErr?.message || "Coding problem not found or unavailable" },
       { status: probErr?.code === "42501" ? 403 : 404 },
     );
+  }
+
+  if (problem.phase_id) {
+    const { data: phase } = await problemReader
+      .from("coding_phases")
+      .select("is_enabled, is_published, deleted_at")
+      .eq("id", problem.phase_id)
+      .maybeSingle();
+    if (phase && (!phase.is_enabled || !phase.is_published || phase.deleted_at)) {
+      return NextResponse.json({ error: "This coding phase is currently unavailable." }, { status: 403 });
+    }
   }
 
   if (!problem.supported_languages.includes(language)) {

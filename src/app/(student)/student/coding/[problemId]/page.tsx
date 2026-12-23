@@ -13,24 +13,53 @@ export default async function SolveCodingProblemPage({ params }: { params: { pro
   const session = await requireRole(["super_admin", "admin", "student"]);
   const supabase = createSupabaseServerClient();
 
-  const [probRes, histRes] = await Promise.all([
-    supabase
+  let probRes = await supabase
+    .from("coding_problems")
+    .select(
+      "id, title, description, input_format, output_format, constraints, sample_input, sample_output, explanation, difficulty, total_marks, supported_languages, starter_code, is_published, is_enabled, deleted_at, phase_id",
+    )
+    .eq("id", params.problemId)
+    .single();
+
+  if (probRes.error && /column .* (is_enabled|deleted_at|phase_id)/i.test(probRes.error.message)) {
+    probRes = (await supabase
       .from("coding_problems")
       .select(
-        "id, title, description, input_format, output_format, constraints, sample_input, sample_output, explanation, difficulty, total_marks, supported_languages, starter_code",
+        "id, title, description, input_format, output_format, constraints, sample_input, sample_output, explanation, difficulty, total_marks, supported_languages, starter_code, is_published",
       )
       .eq("id", params.problemId)
-      .single(),
-    supabase
-      .from("coding_submissions")
-      .select("id, language, verdict, passed_tests, total_tests, score_awarded, submitted_at")
-      .eq("problem_id", params.problemId)
-      .eq("student_id", session.userId)
-      .order("submitted_at", { ascending: false })
-      .limit(10),
-  ]);
+      .single()) as typeof probRes;
+  }
 
-  if (!probRes.data) notFound();
+  const histRes = await supabase
+    .from("coding_submissions")
+    .select("id, language, verdict, passed_tests, total_tests, score_awarded, submitted_at")
+    .eq("problem_id", params.problemId)
+    .eq("student_id", session.userId)
+    .order("submitted_at", { ascending: false })
+    .limit(10);
+
+  const probData = probRes.data as {
+    is_published?: boolean;
+    is_enabled?: boolean;
+    deleted_at?: string | null;
+    phase_id?: string | null;
+  } | null;
+
+  if (!probData || probData.is_published === false || probData.is_enabled === false || probData.deleted_at) {
+    notFound();
+  }
+
+  if (probData.phase_id) {
+    const { data: phase } = await supabase
+      .from("coding_phases")
+      .select("is_enabled, is_published, deleted_at")
+      .eq("id", probData.phase_id)
+      .maybeSingle();
+    if (phase && (!phase.is_enabled || !phase.is_published || phase.deleted_at)) {
+      notFound();
+    }
+  }
 
   return (
     <div className="space-y-4">
