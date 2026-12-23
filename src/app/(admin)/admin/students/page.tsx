@@ -1,5 +1,6 @@
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { StudentsManager, type StudentRow } from "@/components/tables/students-manager";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +21,9 @@ export default async function AdminStudentsPage() {
   const studentIds = ((roleRowsRes.data ?? []) as Array<{ user_id: string }>).map((r) => r.user_id);
 
   let students: StudentRow[] = [];
+  let presenceMigrationRequired = false;
   if (studentIds.length > 0) {
-    const [profilesRes, enrollRes] = await Promise.all([
+    const [profilesRes, enrollRes, presenceRes] = await Promise.all([
       supabase
         .from("profiles")
         .select(
@@ -33,7 +35,29 @@ export default async function AdminStudentsPage() {
         .from("student_enrollments")
         .select("student_id, courses(title)")
         .in("student_id", studentIds),
+      supabase
+        .from("user_presence")
+        .select("user_id, is_online, last_seen_at")
+        .in("user_id", studentIds),
     ]);
+
+    if (isMissingSchemaError(presenceRes.error)) {
+      presenceMigrationRequired = true;
+    }
+
+    const presenceMap = new Map<string, { is_online: boolean; last_seen_at: string }>();
+    if (!presenceRes.error) {
+      for (const pr of (presenceRes.data ?? []) as Array<{
+        user_id: string;
+        is_online: boolean;
+        last_seen_at: string;
+      }>) {
+        presenceMap.set(pr.user_id, {
+          is_online: pr.is_online,
+          last_seen_at: pr.last_seen_at,
+        });
+      }
+    }
 
     const courseMap = new Map<string, string[]>();
     for (const e of (enrollRes.data ?? []) as unknown as Array<{
@@ -47,11 +71,16 @@ export default async function AdminStudentsPage() {
       }
     }
 
-    students = ((profilesRes.data ?? []) as Array<Omit<StudentRow, "courses">>).map((p) => ({
-      ...p,
-      status: p.status ?? (p.is_active ? "active" : "inactive"),
-      courses: courseMap.get(p.id) ?? [],
-    }));
+    students = ((profilesRes.data ?? []) as Array<Omit<StudentRow, "courses">>).map((p) => {
+      const pres = presenceMap.get(p.id);
+      return {
+        ...p,
+        status: p.status ?? (p.is_active ? "active" : "inactive"),
+        courses: courseMap.get(p.id) ?? [],
+        is_online: pres?.is_online ?? false,
+        last_seen_at: pres?.last_seen_at ?? null,
+      };
+    });
   }
 
   const courses = ((coursesRes.data ?? []) as Array<{ id: string; title: string }>).map((c) => ({
@@ -83,6 +112,7 @@ export default async function AdminStudentsPage() {
         mentors={mentors}
         canManage={canManage}
         isSuperAdmin={isSuperAdmin}
+        presenceMigrationRequired={presenceMigrationRequired}
       />
     </div>
   );

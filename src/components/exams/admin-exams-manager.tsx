@@ -207,7 +207,7 @@ export function AdminExamsManager({
             </div>
 
             <div className="space-y-2 rounded-xl border border-border p-3">
-              <div className="flex items-center justify-between text-xs font-semibold text-royal-900">
+              <div className="flex items-center justify-between text-xs font-semibold text-foreground">
                 <span>Pick Questions ({selectedQIds.length})</span>
                 <span>Total: {totalSelectedMarks} marks</span>
               </div>

@@ -62,10 +62,14 @@ export default async function SolveCodingProblemPage({ params }: { params: { pro
     }
   }
 
+  const backHref = probData.phase_id
+    ? `/student/coding/phases/${probData.phase_id}`
+    : "/student/coding/phases/general";
+
   return (
     <div className="space-y-4">
-      <Link href="/student/coding" className="inline-flex items-center gap-1.5 text-sm font-medium text-royal-700 hover:underline">
-        <ArrowLeft className="h-4 w-4" /> Back to Coding Problems
+      <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+        <ArrowLeft className="h-4 w-4" /> Back to Phase Questions
       </Link>
       <CodingWorkspace
         problem={

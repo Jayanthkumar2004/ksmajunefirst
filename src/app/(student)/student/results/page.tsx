@@ -77,9 +77,9 @@ export default async function StudentResultsPage() {
                     Score: <strong className="text-foreground">{r.marks_obtained} / {r.total_marks}</strong>
                   </div>
                   <div className="space-y-1 pt-2 text-xs">
-                    <div className="text-emerald-700">Correct: {r.correct_count}</div>
-                    <div className="text-red-600">Incorrect: {r.incorrect_count}</div>
-                    <div className="text-slate-600">Unanswered: {r.unanswered_count}</div>
+                    <div className="font-medium text-emerald-700 dark:text-emerald-400">Correct: {r.correct_count}</div>
+                    <div className="font-medium text-red-600 dark:text-red-400">Incorrect: {r.incorrect_count}</div>
+                    <div className="text-muted-foreground">Unanswered: {r.unanswered_count}</div>
                     <div className="text-muted-foreground">
                       Time taken: {Math.floor(r.time_taken_seconds / 60)}m {r.time_taken_seconds % 60}s
                     </div>

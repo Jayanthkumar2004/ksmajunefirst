@@ -165,7 +165,7 @@ export default async function AdminDashboardPage() {
                 {topStudents.map((s) => (
                   <div key={s.student_id} className="flex items-center justify-between py-2.5 text-sm">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-royal-100 text-xs font-bold text-royal-800">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-elevated text-xs font-bold text-foreground">
                         {s.rank}
                       </span>
                       <UserAvatar src={s.avatar_url} name={s.full_name} size="xs" />

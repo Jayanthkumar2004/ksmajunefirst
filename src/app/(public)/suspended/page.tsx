@@ -32,7 +32,7 @@ export default function SuspendedPage({
         )}
         <p className="mt-4 text-xs text-muted-foreground">
           If you believe this is a mistake, contact your administrator at{" "}
-          <span className="font-medium text-royal-800">support@ks-ma-june-first.example</span>.
+          <span className="font-medium text-foreground">support@ks-ma-june-first.example</span>.
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <Button variant="outline" asChild>

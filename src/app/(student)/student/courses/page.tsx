@@ -42,7 +42,7 @@ export default async function StudentCoursesPage() {
               <Card key={enr.courses.id ?? idx} className="flex flex-col border-royal-100/80">
                 <CardHeader>
                   <div className="flex items-center justify-between">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-royal-100 text-royal-700">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-primary">
                       <BookOpen className="h-5 w-5" />
                     </span>
                     <Badge variant="success" className="capitalize">{enr.status}</Badge>

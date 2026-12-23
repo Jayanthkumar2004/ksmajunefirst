@@ -195,7 +195,9 @@ export function ExamAttemptClient({
         <div className="flex items-center gap-3">
           <div
             className={`flex items-center gap-1.5 rounded-xl px-4 py-2 font-mono text-sm font-bold ${
-              urgent ? "bg-red-100 text-red-700" : "bg-royal-100 text-royal-900"
+              urgent
+                ? "bg-destructive/15 text-destructive border border-destructive/30"
+                : "bg-elevated text-foreground border border-border"
             }`}
           >
             <Clock className="h-4 w-4" />
@@ -258,8 +260,8 @@ export function ExamAttemptClient({
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-${isMulti ? "md" : "full"} border text-xs ${
                           selected
-                            ? "border-royal-600 bg-royal-600 text-white"
-                            : "border-slate-300 bg-white"
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-input bg-surface text-foreground"
                         }`}
                       >
                         {selected ? "✓" : ""}

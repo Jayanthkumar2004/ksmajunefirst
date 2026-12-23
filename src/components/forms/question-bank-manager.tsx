@@ -453,7 +453,7 @@ export function QuestionBankManager({
 
             {needsOptions ? (
               <div className="space-y-2 rounded-xl border border-border p-3">
-                <div className="text-xs font-semibold text-royal-900">Options (check correct answer(s))</div>
+                <div className="text-xs font-semibold text-foreground">Options (check correct answer(s))</div>
                 {options.map((opt, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <input

@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   Ban,
   Download,
   Eye,
@@ -25,6 +26,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isUserOnlineNow, type PresenceRecord } from "@/lib/presence";
 import { buildCsv, formatDate, formatDateTime } from "@/lib/utils";
 
 export interface StudentRow {
@@ -42,6 +45,8 @@ export interface StudentRow {
   community_banned: boolean;
   created_at: string;
   courses: string[];
+  is_online?: boolean;
+  last_seen_at?: string | null;
 }
 
 interface OptionItem {
@@ -56,6 +61,7 @@ export function StudentsManager({
   mentors,
   canManage,
   isSuperAdmin,
+  presenceMigrationRequired = false,
 }: {
   initialStudents: StudentRow[];
   courses: OptionItem[];
@@ -63,11 +69,60 @@ export function StudentsManager({
   mentors: OptionItem[];
   canManage: boolean;
   isSuperAdmin: boolean;
+  presenceMigrationRequired?: boolean;
 }) {
   const [students, setStudents] = useState(initialStudents);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [presenceFilter, setPresenceFilter] = useState("all");
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Live student presence updates: Supabase Realtime + 30s timeout refresh
+  useEffect(() => {
+    if (presenceMigrationRequired) return;
+    const supabase = createSupabaseBrowserClient();
+
+    const applyPresenceMap = (records: PresenceRecord[]) => {
+      const map = new Map<string, PresenceRecord>();
+      for (const rec of records) map.set(rec.user_id, rec);
+      setStudents((prev) =>
+        prev.map((s) => {
+          const hit = map.get(s.id);
+          return hit ? { ...s, is_online: hit.is_online, last_seen_at: hit.last_seen_at } : s;
+        }),
+      );
+      setNowTick(Date.now());
+    };
+
+    const channel = supabase
+      .channel("admin-user-presence")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "user_presence" },
+        (payload) => {
+          const row = payload.new as PresenceRecord | null;
+          if (!row?.user_id) return;
+          applyPresenceMap([row]);
+        },
+      )
+      .subscribe();
+
+    const pollInterval = window.setInterval(() => {
+      setNowTick(Date.now());
+      void fetch("/api/admin/presence")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { presence?: PresenceRecord[] } | null) => {
+          if (data?.presence) applyPresenceMap(data.presence);
+        })
+        .catch(() => null);
+    }, 30_000);
+
+    return () => {
+      window.clearInterval(pollInterval);
+      void supabase.removeChannel(channel);
+    };
+  }, [presenceMigrationRequired]);
 
   // Create modal
   const [showCreate, setShowCreate] = useState(false);
@@ -143,16 +198,26 @@ export function StudentsManager({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return students.filter((s) => {
+      const onlineNow = isUserOnlineNow(s.is_online, s.last_seen_at, nowTick);
       const matchesStatus = statusFilter === "all" || s.status === statusFilter;
+      const matchesPresence =
+        presenceFilter === "all" ||
+        (presenceFilter === "online" && onlineNow) ||
+        (presenceFilter === "offline" && !onlineNow);
       const matchesQuery =
         !q ||
         s.full_name.toLowerCase().includes(q) ||
         s.email.toLowerCase().includes(q) ||
         s.id.toLowerCase().includes(q) ||
         s.courses.some((c) => c.toLowerCase().includes(q));
-      return matchesStatus && matchesQuery;
+      return matchesStatus && matchesPresence && matchesQuery;
     });
-  }, [students, query, statusFilter]);
+  }, [students, query, statusFilter, presenceFilter, nowTick]);
+
+  const onlineCount = useMemo(
+    () => students.filter((s) => isUserOnlineNow(s.is_online, s.last_seen_at, nowTick)).length,
+    [students, nowTick],
+  );
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -455,9 +520,27 @@ export function StudentsManager({
 
   return (
     <div className="space-y-4">
-      <Card className="border-royal-100/80">
+      {presenceMigrationRequired && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+          <div>
+            <span className="font-semibold">Run migration 0012 for live Online/Offline tracking:</span>{" "}
+            Execute <code className="rounded bg-background/70 px-1 py-0.5">supabase/migrations/0012_student_presence.sql</code> in Supabase SQL Editor to persist student presence and enable live IST Last Seen updates.
+          </div>
+        </div>
+      )}
+
+      <Card className="border-border">
         <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <CardTitle>Students Directory ({filtered.length})</CardTitle>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <CardTitle>Students Directory ({filtered.length})</CardTitle>
+            {!presenceMigrationRequired && (
+              <Badge variant="success" className="gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                {onlineCount} online now
+              </Badge>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -469,7 +552,16 @@ export function StudentsManager({
               />
             </div>
             <select
-              className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
+              className="h-10 rounded-lg border border-input bg-surface px-3 text-sm text-foreground"
+              value={presenceFilter}
+              onChange={(e) => setPresenceFilter(e.target.value)}
+            >
+              <option value="all">All presence</option>
+              <option value="online">Online now</option>
+              <option value="offline">Offline</option>
+            </select>
+            <select
+              className="h-10 rounded-lg border border-input bg-surface px-3 text-sm text-foreground"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
@@ -497,7 +589,8 @@ export function StudentsManager({
                 <th className="py-3 pr-4">Student</th>
                 <th className="py-3 pr-4">Email</th>
                 <th className="py-3 pr-4">Courses</th>
-                <th className="py-3 pr-4">Status</th>
+                <th className="py-3 pr-4">Presence / Last Seen (IST)</th>
+                <th className="py-3 pr-4">Account</th>
                 <th className="py-3 pr-4">Joined</th>
                 <th className="py-3 text-right">Actions</th>
               </tr>
@@ -505,20 +598,30 @@ export function StudentsManager({
             <tbody className="divide-y divide-border">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-muted-foreground">
+                  <td colSpan={7} className="py-8 text-center text-muted-foreground">
                     No matching students found.
                   </td>
                 </tr>
               ) : (
-                filtered.map((s) => (
-                  <tr key={s.id} className="hover:bg-royal-50/40">
+                filtered.map((s) => {
+                  const onlineNow = isUserOnlineNow(s.is_online, s.last_seen_at, nowTick);
+                  return (
+                  <tr key={s.id} className="transition-colors hover:bg-elevated/40">
                     <td className="py-3 pr-4">
                       <div className="flex items-center gap-2.5">
-                        <UserAvatar src={s.avatar_url} name={s.full_name} size="sm" />
+                        <div className="relative shrink-0">
+                          <UserAvatar src={s.avatar_url} name={s.full_name} size="sm" />
+                          <span
+                            title={onlineNow ? "Online" : "Offline"}
+                            className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${
+                              onlineNow ? "bg-emerald-500" : "bg-muted-foreground/50"
+                            }`}
+                          />
+                        </div>
                         <div>
-                          <div className="font-medium text-royal-950">{s.full_name}</div>
+                          <div className="font-medium text-foreground">{s.full_name}</div>
                           {s.suspension_reason && (
-                            <div className="text-[11px] text-red-600">Reason: {s.suspension_reason}</div>
+                            <div className="text-[11px] text-red-600 dark:text-red-400">Reason: {s.suspension_reason}</div>
                           )}
                         </div>
                       </div>
@@ -534,6 +637,23 @@ export function StudentsManager({
                           ))}
                         </div>
                       )}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5 text-xs font-medium">
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              onlineNow ? "bg-emerald-500" : "bg-muted-foreground/60"
+                            }`}
+                          />
+                          <span className={onlineNow ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}>
+                            {onlineNow ? "Online" : "Offline"}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {s.last_seen_at ? `${formatDateTime(s.last_seen_at)} IST` : "Never recorded"}
+                        </div>
+                      </div>
                     </td>
                     <td className="py-3 pr-4">{statusBadge(s.status)}</td>
                     <td className="py-3 pr-4 text-xs text-muted-foreground">{formatDate(s.created_at)}</td>
@@ -559,7 +679,7 @@ export function StudentsManager({
                               disabled={busyId === s.id}
                               onClick={() => void handleResetPassword(s)}
                             >
-                              <KeyRound className="h-3.5 w-3.5 text-blue-600" />
+                              <KeyRound className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                             </Button>
                             {s.status === "banned" || s.status === "suspended" ? (
                               <Button
@@ -569,7 +689,7 @@ export function StudentsManager({
                                 disabled={busyId === s.id}
                                 onClick={() => void handleUnban(s)}
                               >
-                                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                               </Button>
                             ) : (
                               <Button
@@ -579,7 +699,7 @@ export function StudentsManager({
                                 disabled={busyId === s.id}
                                 onClick={() => setBanning(s)}
                               >
-                                <Ban className="h-3.5 w-3.5 text-amber-600" />
+                                <Ban className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                               </Button>
                             )}
                             <Button
@@ -590,9 +710,9 @@ export function StudentsManager({
                               onClick={() => void handleToggleActive(s)}
                             >
                               {s.is_active ? (
-                                <UserX className="h-3.5 w-3.5 text-slate-600" />
+                                <UserX className="h-3.5 w-3.5 text-muted-foreground" />
                               ) : (
-                                <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                                <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                               )}
                             </Button>
                             <Button
@@ -602,7 +722,7 @@ export function StudentsManager({
                               disabled={busyId === s.id}
                               onClick={() => void handleDelete(s, false)}
                             >
-                              <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
                             </Button>
                             {isSuperAdmin && (
                               <Button
@@ -620,7 +740,8 @@ export function StudentsManager({
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -757,14 +878,31 @@ export function StudentsManager({
               </Button>
             </CardHeader>
             <CardContent className="space-y-4 pt-5 text-xs">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-lg border border-border p-3">
-                  <div className="text-muted-foreground">Status</div>
+                  <div className="text-muted-foreground">Account Status</div>
                   <div className="mt-1">{statusBadge(viewingStudent.status)}</div>
                 </div>
                 <div className="rounded-lg border border-border p-3">
-                  <div className="text-muted-foreground">Phone</div>
-                  <div className="mt-1 font-medium text-foreground">{viewingStudent.phone || "Not provided"}</div>
+                  <div className="text-muted-foreground">Online Status</div>
+                  <div className="mt-1 flex items-center gap-1.5 font-medium">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        isUserOnlineNow(viewingStudent.is_online, viewingStudent.last_seen_at, nowTick)
+                          ? "bg-emerald-500"
+                          : "bg-muted-foreground/60"
+                      }`}
+                    />
+                    <span className={isUserOnlineNow(viewingStudent.is_online, viewingStudent.last_seen_at, nowTick) ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}>
+                      {isUserOnlineNow(viewingStudent.is_online, viewingStudent.last_seen_at, nowTick) ? "Online" : "Offline"}
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-muted-foreground">Last Seen (IST)</div>
+                  <div className="mt-1 font-medium text-foreground">
+                    {viewingStudent.last_seen_at ? formatDateTime(viewingStudent.last_seen_at) : "Never recorded"}
+                  </div>
                 </div>
                 <div className="rounded-lg border border-border p-3">
                   <div className="text-muted-foreground">Joined</div>

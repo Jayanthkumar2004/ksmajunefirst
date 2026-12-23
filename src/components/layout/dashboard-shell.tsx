@@ -43,6 +43,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { BrandLogo } from "@/components/brand/logo";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
+import { PresenceTracker } from "@/components/presence/presence-tracker";
 import type { Profile, UserRole } from "@/types/domain";
 
 export interface NavItem {
@@ -115,6 +116,12 @@ export function DashboardShell({
 
   const handleLogout = async () => {
     try {
+      await fetch("/api/presence/heartbeat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "offline" }),
+        keepalive: true,
+      }).catch(() => null);
       const supabase = createSupabaseBrowserClient();
       await supabase.auth.signOut();
       toast.success("Signed out");
@@ -221,6 +228,7 @@ export function DashboardShell({
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
+      <PresenceTracker userId={profile.id} />
       {/* Desktop sidebar */}
       <aside
         className={cn(

@@ -200,23 +200,23 @@ export function CodingWorkspace({
             </div>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
-            <p className="whitespace-pre-wrap leading-relaxed text-royal-950">{problem.description}</p>
+            <p className="whitespace-pre-wrap leading-relaxed text-foreground">{problem.description}</p>
             {problem.input_format && (
               <div>
-                <h4 className="font-semibold text-royal-900">Input Format</h4>
+                <h4 className="font-semibold text-foreground">Input Format</h4>
                 <p className="text-muted-foreground">{problem.input_format}</p>
               </div>
             )}
             {problem.output_format && (
               <div>
-                <h4 className="font-semibold text-royal-900">Output Format</h4>
+                <h4 className="font-semibold text-foreground">Output Format</h4>
                 <p className="text-muted-foreground">{problem.output_format}</p>
               </div>
             )}
             {problem.constraints && (
               <div>
-                <h4 className="font-semibold text-royal-900">Constraints</h4>
-                <code className="block rounded-lg bg-royal-50 p-2 text-xs">{problem.constraints}</code>
+                <h4 className="font-semibold text-foreground">Constraints</h4>
+                <code className="block rounded-lg border border-border bg-elevated p-2 text-xs text-foreground">{problem.constraints}</code>
               </div>
             )}
             <div className="grid gap-2 sm:grid-cols-2">
@@ -309,7 +309,7 @@ export function CodingWorkspace({
           <Card className="border-royal-100">
             <CardContent className="grid gap-4 p-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <div className="text-xs font-semibold text-royal-900">Custom Input (stdin)</div>
+                <div className="text-xs font-semibold text-foreground">Custom Input (stdin)</div>
                 <Textarea
                   className="min-h-[110px] font-mono text-xs"
                   value={customInput}
@@ -317,7 +317,7 @@ export function CodingWorkspace({
                 />
               </div>
               <div className="space-y-1.5">
-                <div className="text-xs font-semibold text-royal-900">Output / Verdict</div>
+                <div className="text-xs font-semibold text-foreground">Output / Verdict</div>
                 <div className="min-h-[110px] rounded-lg bg-slate-950 p-3 font-mono text-xs text-slate-100">
                   {!output ? (
                     <span className="text-slate-400">Run or submit your code to see results.</span>

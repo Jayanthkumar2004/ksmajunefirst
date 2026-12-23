@@ -62,7 +62,7 @@ export default async function AuditLogsPage() {
                   <tr key={log.id} className="align-top">
                     <td className="py-3 pr-4 text-xs text-muted-foreground whitespace-nowrap">{formatDateTime(log.created_at)}</td>
                     <td className="py-3 pr-4 text-xs">{log.profiles?.full_name ?? "System"}</td>
-                    <td className="py-3 pr-4 font-mono text-xs font-semibold text-royal-800">{log.action}</td>
+                    <td className="py-3 pr-4 font-mono text-xs font-semibold text-primary">{log.action}</td>
                     <td className="py-3 pr-4 text-xs">{log.entity_type}</td>
                     <td className="py-3 font-mono text-[10px] text-muted-foreground">
                       {log.previous_values && <div><strong>prev:</strong> {JSON.stringify(log.previous_values)}</div>}

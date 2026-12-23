@@ -117,6 +117,29 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
+  /* Guarantee crisp contrast on native select menus, inputs & placeholders in both themes */
+  select,
+  input,
+  textarea {
+    color: hsl(var(--foreground));
+  }
+
+  select option {
+    background-color: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 0.9;
+  }
+
+  .dark select option:checked {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
