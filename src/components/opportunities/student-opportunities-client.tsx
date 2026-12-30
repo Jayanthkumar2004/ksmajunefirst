@@ -12,7 +12,7 @@ import {
   GraduationCap,
   MapPin,
   Search,
-  Sparkles,
+  Star,
   Trophy,
   X,
 } from "lucide-react";
@@ -332,9 +332,10 @@ export function StudentOpportunitiesClient({
                     {opp.is_featured && (
                       <span
                         title="Featured"
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                        className="inline-flex shrink-0 items-center gap-1 rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
                       >
-                        <Sparkles className="h-2.5 w-2.5" /> Featured
+                        <Star className="h-2.5 w-2.5 fill-amber-500 text-amber-500" strokeWidth={1.75} />
+                        Featured
                       </span>
                     )}
                   </div>

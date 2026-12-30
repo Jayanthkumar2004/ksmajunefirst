@@ -16,7 +16,7 @@ import {
   Plus,
   Power,
   Search,
-  Sparkles,
+  Star,
   Trash2,
   X,
 } from "lucide-react";
@@ -463,7 +463,7 @@ export function AdminOpportunitiesManager({
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 font-medium text-foreground">
                         <span className="truncate text-sm">{opp.title}</span>
-                        {opp.is_featured && <Sparkles className="h-3.5 w-3.5 shrink-0 text-warning" />}
+                        {opp.is_featured && <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" />}
                         {opp.is_verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-success" />}
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">
@@ -542,7 +542,7 @@ export function AdminOpportunitiesManager({
                       }
                       className="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-elevated"
                     >
-                      <Sparkles className={`h-3.5 w-3.5 ${opp.is_featured ? "text-warning" : ""}`} />
+                      <Star className={`h-3.5 w-3.5 ${opp.is_featured ? "fill-warning text-warning" : ""}`} />
                     </button>
                     <button
                       type="button"
@@ -610,7 +610,7 @@ export function AdminOpportunitiesManager({
                           <span className="truncate">{opp.title}</span>
                           {opp.is_featured && (
                             <span title="Featured">
-                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-warning" />
+                              <Star className="h-3.5 w-3.5 shrink-0 fill-warning text-warning" />
                             </span>
                           )}
                           {opp.is_verified && (
@@ -711,7 +711,7 @@ export function AdminOpportunitiesManager({
                             }
                             className="rounded p-1.5 text-muted-foreground hover:bg-elevated hover:text-warning"
                           >
-                            <Sparkles className={`h-3.5 w-3.5 ${opp.is_featured ? "text-warning" : ""}`} />
+                            <Star className={`h-3.5 w-3.5 ${opp.is_featured ? "fill-warning text-warning" : ""}`} />
                           </button>
                           <button
                             type="button"
