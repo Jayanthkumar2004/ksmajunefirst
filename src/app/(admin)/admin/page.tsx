@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import {
   Activity,
   Award,
@@ -13,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
@@ -25,22 +27,43 @@ import type { AdminDashboardStats, LeaderboardEntry } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
 
+const getCachedAdminChartsData = unstable_cache(
+  async () => {
+    const admin = createSupabaseAdminClient();
+    const [enrollRes, examsRes, topRes, weakRes] = await Promise.all([
+      admin.from("student_enrollments").select("enrolled_at").order("enrolled_at", { ascending: true }).limit(500),
+      admin.from("exam_results").select("percentage, exams(title)").limit(300),
+      admin.rpc("get_leaderboard", { p_scope: "global", p_limit: 5, p_offset: 0 }),
+      admin
+        .from("student_topic_performance")
+        .select("topic, accuracy_percent, total_attempts")
+        .lt("accuracy_percent", 60)
+        .gte("total_attempts", 3)
+        .limit(100),
+    ]);
+    return {
+      enrollData: enrollRes.data ?? [],
+      examsData: examsRes.data ?? [],
+      topData: topRes.data ?? [],
+      weakData: weakRes.data ?? [],
+    };
+  },
+  ["admin-dashboard-charts-v1"],
+  { revalidate: 30 },
+);
+
 export default async function AdminDashboardPage() {
   await requireRole(["super_admin", "admin"]);
   const supabase = createSupabaseServerClient();
-
-  const [statsRes, enrollRes, examsRes, topRes, weakRes] = await Promise.all([
+  // get_admin_dashboard_stats() checks auth.uid() via is_admin(), so keep it on the session client.
+  const [statsRes, cached] = await Promise.all([
     supabase.rpc("get_admin_dashboard_stats"),
-    supabase.from("student_enrollments").select("enrolled_at").order("enrolled_at", { ascending: true }).limit(500),
-    supabase.from("exam_results").select("percentage, exams(title)").limit(300),
-    supabase.rpc("get_leaderboard", { p_scope: "global", p_limit: 5, p_offset: 0 }),
-    supabase
-      .from("student_topic_performance")
-      .select("topic, accuracy_percent, total_attempts")
-      .lt("accuracy_percent", 60)
-      .gte("total_attempts", 3)
-      .limit(100),
+    getCachedAdminChartsData(),
   ]);
+  const enrollRes = { data: cached.enrollData };
+  const examsRes = { data: cached.examsData };
+  const topRes = { data: cached.topData };
+  const weakRes = { data: cached.weakData };
 
   const stats: AdminDashboardStats = (statsRes.data as AdminDashboardStats | null) ?? {
     total_students: 0,

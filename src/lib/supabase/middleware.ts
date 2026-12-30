@@ -41,8 +41,8 @@ interface CachedSessionEntry {
   expiresAt: number;
 }
 
-const SESSION_CACHE_TTL_MS = 20_000;
-const SESSION_CACHE_MAX = 250;
+const SESSION_CACHE_TTL_MS = 60_000;
+const SESSION_CACHE_MAX = 500;
 const sessionCache = new Map<string, CachedSessionEntry>();
 
 function buildAuthCookieKey(request: NextRequest): string {

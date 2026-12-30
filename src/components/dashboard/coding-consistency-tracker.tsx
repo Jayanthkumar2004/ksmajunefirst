@@ -85,7 +85,11 @@ export function CodingConsistencyTracker({
       )
       .subscribe();
 
+    let lastFocusRefresh = Date.now();
     const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusRefresh < 60_000) return;
+      lastFocusRefresh = now;
       void refreshAccepted();
     };
     window.addEventListener("focus", onFocus);

@@ -109,6 +109,7 @@ export function StudentsManager({
       .subscribe();
 
     const pollInterval = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
       setNowTick(Date.now());
       void fetch("/api/admin/presence")
         .then((r) => (r.ok ? r.json() : null))

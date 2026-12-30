@@ -30,21 +30,35 @@ export function PresenceTracker({ userId }: { userId: string }) {
       }).catch(() => null);
     };
 
-    // Mark online immediately on load
-    sendHeartbeat("online");
+    // Defer initial heartbeat slightly so critical page data loads first without competing for auth RTT.
+    let lastOnlineAt = 0;
+    const sendHeartbeatThrottled = (status: "online" | "offline", useBeacon = false) => {
+      if (status === "online") {
+        const now = Date.now();
+        if (now - lastOnlineAt < 30_000) return;
+        lastOnlineAt = now;
+      }
+      sendHeartbeat(status, useBeacon);
+    };
+
+    const initialTimer = window.setTimeout(() => {
+      if (document.visibilityState === "visible") {
+        sendHeartbeatThrottled("online");
+      }
+    }, 1500);
 
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        sendHeartbeat("online");
+        sendHeartbeatThrottled("online");
       }
     }, PRESENCE_HEARTBEAT_INTERVAL_MS);
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
-        sendHeartbeat("online");
+        sendHeartbeatThrottled("online");
       }
     };
-    const onOnline = () => sendHeartbeat("online");
+    const onOnline = () => sendHeartbeatThrottled("online");
     const onPageHide = () => sendHeartbeat("offline", true);
 
     document.addEventListener("visibilitychange", onVisibility);
@@ -54,6 +68,7 @@ export function PresenceTracker({ userId }: { userId: string }) {
 
     return () => {
       stoppedRef.current = true;
+      window.clearTimeout(initialTimer);
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);

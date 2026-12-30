@@ -23,37 +23,45 @@ export function NotificationBell({ userId }: { userId: string }) {
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
+    let active = true;
+    let channel: ReturnType<ReturnType<typeof createSupabaseBrowserClient>["channel"]> | null = null;
     const supabase = createSupabaseBrowserClient();
 
-    const load = async () => {
-      const { data } = await supabase
-        .from("notifications")
-        .select("id, title, body, action_url, is_read, created_at")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(12);
-      setItems((data ?? []) as NotificationRow[]);
-    };
-    void load();
+    // Defer secondary notification fetch + Realtime socket so critical route content paints first.
+    const startTimer = window.setTimeout(() => {
+      if (!active) return;
+      const load = async () => {
+        const { data } = await supabase
+          .from("notifications")
+          .select("id, title, body, action_url, is_read, created_at")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(12);
+        if (active) setItems((data ?? []) as NotificationRow[]);
+      };
+      void load();
 
-    const channel = supabase
-      .channel(`notifications:${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          setItems((prev) => [payload.new as NotificationRow, ...prev].slice(0, 12));
-        },
-      )
-      .subscribe();
+      channel = supabase
+        .channel(`notifications:${userId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "notifications",
+            filter: `user_id=eq.${userId}`,
+          },
+          (payload) => {
+            setItems((prev) => [payload.new as NotificationRow, ...prev].slice(0, 12));
+          },
+        )
+        .subscribe();
+    }, 1200);
 
     return () => {
-      void supabase.removeChannel(channel);
+      active = false;
+      window.clearTimeout(startTimer);
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [userId]);
 

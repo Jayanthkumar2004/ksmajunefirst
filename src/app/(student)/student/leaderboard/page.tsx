@@ -1,19 +1,28 @@
+import { unstable_cache } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { LeaderboardTable } from "@/components/dashboard/leaderboard-table";
 import type { LeaderboardEntry } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
 
+const getCachedGlobalLeaderboard = unstable_cache(
+  async (): Promise<LeaderboardEntry[]> => {
+    const admin = createSupabaseAdminClient();
+    const { data } = await admin.rpc("get_leaderboard", {
+      p_scope: "global",
+      p_limit: 50,
+      p_offset: 0,
+    });
+    return (data ?? []) as LeaderboardEntry[];
+  },
+  ["global-leaderboard-v1"],
+  { revalidate: 30 },
+);
+
 export default async function StudentLeaderboardPage() {
   await requireRole(["super_admin", "admin", "student", "mentor"]);
-  const supabase = createSupabaseServerClient();
-
-  const { data } = await supabase.rpc("get_leaderboard", {
-    p_scope: "global",
-    p_limit: 50,
-    p_offset: 0,
-  });
+  const entries = await getCachedGlobalLeaderboard();
 
   return (
     <div className="space-y-6">
@@ -23,7 +32,7 @@ export default async function StudentLeaderboardPage() {
           Server-computed rankings powered by the immutable points ledger.
         </p>
       </div>
-      <LeaderboardTable entries={(data ?? []) as LeaderboardEntry[]} scopeLabel="Global" />
+      <LeaderboardTable entries={entries} scopeLabel="Global" />
     </div>
   );
 }
