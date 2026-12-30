@@ -136,6 +136,9 @@ export function StudentOpportunitiesClient({
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
+  const [batchFilter, setBatchFilter] = useState("all");
+  const [companyFilter, setCompanyFilter] = useState("all");
+  const [locationFilter, setLocationFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"latest" | "deadline" | "upcoming">("latest");
   const [showExpired, setShowExpired] = useState(false);
   const [page, setPage] = useState(1);
@@ -158,14 +161,41 @@ export function StudentOpportunitiesClient({
     };
   }, [selected]);
 
+  const companyOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const opp of initialItems) {
+      if (opp.company_name.trim()) set.add(opp.company_name.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [initialItems]);
+
+  const locationOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const opp of initialItems) {
+      if (opp.location?.trim()) set.add(opp.location.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [initialItems]);
+
   const filtered = useMemo(() => {
     const nowMs = Date.now();
     const group = STUDENT_FILTER_GROUPS.find((g) => g.key === activeFilter);
 
     const list = initialItems.filter((opp) => {
       if (!showExpired && isOpportunityExpired(opp, nowMs)) return false;
+      if (activeFilter === "featured" && !opp.is_featured) return false;
+      if (activeFilter === "batch_2027") {
+        const b = (opp.graduation_batch ?? "").toLowerCase();
+        if (!b.includes("2027") && !b.includes("all batch") && !b.includes("current")) return false;
+      }
       if (group?.categories && !group.categories.includes(opp.category)) return false;
       if (group?.workMode && opp.work_mode !== group.workMode) return false;
+      if (batchFilter !== "all") {
+        const b = (opp.graduation_batch ?? "").toLowerCase();
+        if (!b.includes(batchFilter.toLowerCase()) && !b.includes("all batch")) return false;
+      }
+      if (companyFilter !== "all" && opp.company_name.trim() !== companyFilter) return false;
+      if (locationFilter !== "all" && (opp.location ?? "").trim() !== locationFilter) return false;
       if (debouncedQuery) {
         const hay = [
           opp.title,
@@ -203,7 +233,7 @@ export function StudentOpportunitiesClient({
       }
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-  }, [initialItems, activeFilter, debouncedQuery, sortBy, showExpired]);
+  }, [initialItems, activeFilter, batchFilter, companyFilter, locationFilter, debouncedQuery, sortBy, showExpired]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -293,7 +323,11 @@ export function StudentOpportunitiesClient({
       {/* Edge-to-edge swipeable filter pills on mobile */}
       <div className="-mx-4 px-4 sm:mx-0 sm:px-0">
         <div className="custom-scrollbar flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1.5">
-          {STUDENT_FILTER_GROUPS.map((group) => {
+          {[
+            ...STUDENT_FILTER_GROUPS,
+            { key: "batch_2027", label: "2027 Graduates" },
+            { key: "featured", label: "Featured" },
+          ].map((group) => {
             const active = activeFilter === group.key;
             return (
               <button
@@ -314,6 +348,57 @@ export function StudentOpportunitiesClient({
             );
           })}
         </div>
+      </div>
+
+      {/* Compact Secondary Filters: Batch, Company, Location */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <select
+          value={batchFilter}
+          onChange={(e) => {
+            setBatchFilter(e.target.value);
+            setPage(1);
+          }}
+          aria-label="Filter by graduation batch"
+          className="h-9 rounded-lg border border-input bg-surface px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        >
+          <option value="all">All Batches</option>
+          <option value="2027">2027 Batch</option>
+          <option value="2026">2026 Batch</option>
+          <option value="2028">2028 Batch</option>
+          <option value="Current">Current Students</option>
+        </select>
+        <select
+          value={companyFilter}
+          onChange={(e) => {
+            setCompanyFilter(e.target.value);
+            setPage(1);
+          }}
+          aria-label="Filter by company"
+          className="h-9 rounded-lg border border-input bg-surface px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        >
+          <option value="all">All Companies</option>
+          {companyOptions.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <select
+          value={locationFilter}
+          onChange={(e) => {
+            setLocationFilter(e.target.value);
+            setPage(1);
+          }}
+          aria-label="Filter by location"
+          className="h-9 rounded-lg border border-input bg-surface px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        >
+          <option value="all">All Locations</option>
+          {locationOptions.map((loc) => (
+            <option key={loc} value={loc}>
+              {loc}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Opportunity Cards — 1-col mobile, balanced 2-col tablet/desktop */}

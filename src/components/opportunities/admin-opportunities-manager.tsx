@@ -16,6 +16,7 @@ import {
   Pencil,
   Plus,
   Power,
+  RefreshCw,
   Search,
   Star,
   Trash2,
@@ -187,6 +188,7 @@ export function AdminOpportunitiesManager({
   const [previewItem, setPreviewItem] = useState<Opportunity | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Opportunity | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -340,6 +342,32 @@ export function AdminOpportunitiesManager({
     }
   };
 
+  const handleRefreshOpportunities = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/admin/opportunities/refresh", { method: "POST" });
+      const data = (await res.json()) as {
+        checked?: number;
+        markedExpired?: number;
+        duplicatesFound?: number;
+        pendingVerification?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        toast.error(data.error || "Could not refresh opportunities");
+        return;
+      }
+      toast.success(
+        `Checked ${data.checked ?? 0} listings · ${data.markedExpired ?? 0} expired · ${data.duplicatesFound ?? 0} duplicates · ${data.pendingVerification ?? 0} pending verification`,
+      );
+      void fetchList();
+    } catch {
+      toast.error("Network error refreshing opportunities");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
@@ -354,9 +382,19 @@ export function AdminOpportunitiesManager({
             Create, verify, publish, and manage jobs, internships, hackathons, contests, and scholarships.
           </p>
         </div>
-        <Button variant="forest" onClick={openCreate} disabled={migrationRequired}>
-          <Plus className="h-4 w-4" /> Add Opportunity
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={handleRefreshOpportunities}
+            disabled={migrationRequired || refreshing}
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh Opportunities
+          </Button>
+          <Button variant="forest" onClick={openCreate} disabled={migrationRequired}>
+            <Plus className="h-4 w-4" /> Add Opportunity
+          </Button>
+        </div>
       </div>
 
       {migrationRequired && (
