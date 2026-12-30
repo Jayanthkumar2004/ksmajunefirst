@@ -9,6 +9,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Briefcase,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -58,6 +59,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   GraduationCap,
   FolderKanban,
   BookOpen,
+  Briefcase,
   Layers,
   FileText,
   PlaySquare,
@@ -188,6 +190,7 @@ export function DashboardShell({
               prefetch={false}
               onMouseEnter={() => router.prefetch(item.href)}
               onFocus={() => router.prefetch(item.href)}
+              onTouchStart={() => router.prefetch(item.href)}
               onClick={() => setMobileOpen(false)}
               title={collapsed && !isMobile ? item.label : undefined}
               className={cn(

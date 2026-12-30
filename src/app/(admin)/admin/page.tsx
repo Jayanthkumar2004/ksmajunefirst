@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { EnrollmentLineChart, ScoreBarChart } from "@/components/charts/performance-charts";
+import { EnrollmentLineChart, ScoreBarChart } from "@/components/charts/lazy-charts";
 import { formatPercentage } from "@/lib/utils";
 import type { AdminDashboardStats, LeaderboardEntry } from "@/types/domain";
 

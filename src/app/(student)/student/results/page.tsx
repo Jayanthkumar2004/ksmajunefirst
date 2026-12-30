@@ -2,7 +2,7 @@ import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { AnswerBreakdownPie } from "@/components/charts/performance-charts";
+import { AnswerBreakdownPie } from "@/components/charts/lazy-charts";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PrintReportButton } from "@/components/dashboard/print-report-button";
 import { formatDateTime, formatPercentage } from "@/lib/utils";

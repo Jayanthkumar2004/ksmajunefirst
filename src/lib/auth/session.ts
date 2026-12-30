@@ -62,7 +62,11 @@ export const getCurrentSession = cache(async (): Promise<AuthenticatedContext | 
   if (authError || !user) return null;
 
   const [profileRes, rolesRes] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", user.id).single(),
+    supabase
+      .from("profiles")
+      .select("id, email, full_name, phone, avatar_url, bio, learning_goals, is_active, created_at, updated_at")
+      .eq("id", user.id)
+      .single(),
     supabase.from("user_roles").select("role").eq("user_id", user.id),
   ]);
 

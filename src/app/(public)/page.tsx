@@ -46,7 +46,7 @@ const getCachedLandingData = unstable_cache(
 
     const progPromise = supabase
       .from("programs")
-      .select("*")
+      .select("id, slug, title, tier, tagline, description, duration_days, price_inr, highlights, is_published, sort_order, created_at, updated_at")
       .eq("is_published", true)
       .order("sort_order", { ascending: true });
 

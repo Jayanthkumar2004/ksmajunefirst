@@ -13,6 +13,7 @@ const ROLE_PREFIX_MAP: Array<{ prefix: string; allowed: UserRole[] }> = [
   { prefix: "/admin/exams", allowed: ["super_admin", "admin", "instructor"] },
   { prefix: "/admin/coding", allowed: ["super_admin", "admin", "instructor"] },
   { prefix: "/admin/assignments", allowed: ["super_admin", "admin", "instructor"] },
+  { prefix: "/admin/opportunities", allowed: ["super_admin", "admin"] },
   { prefix: "/admin/results", allowed: ["super_admin", "admin", "instructor"] },
   { prefix: "/admin/meetings", allowed: ["super_admin", "admin", "instructor", "mentor"] },
   { prefix: "/admin/weak-areas", allowed: ["super_admin", "admin", "instructor", "mentor"] },
