@@ -77,6 +77,20 @@ function isEventCategory(category: Opportunity["category"]): boolean {
   );
 }
 
+function trackOpportunityClick(opportunityId: string, clickType: "apply" | "register" | "source" | "details") {
+  if (!opportunityId || opportunityId === "preview") return;
+  try {
+    void fetch(`/api/opportunities/${opportunityId}/click`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clickType }),
+      keepalive: true,
+    }).catch(() => null);
+  } catch {
+    // Never interrupt external navigation
+  }
+}
+
 function CompanyAvatar({ name, logoUrl }: { name: string; logoUrl: string | null }) {
   const safeLogo = safeExternalUrl(logoUrl);
   const [imgFailed, setImgFailed] = useState(false);
@@ -441,7 +455,10 @@ export function StudentOpportunitiesClient({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setSelected(opp)}
+                    onClick={() => {
+                      trackOpportunityClick(opp.id, "details");
+                      setSelected(opp);
+                    }}
                     className="h-9 w-full sm:w-auto sm:px-4"
                   >
                     View Details
@@ -453,7 +470,14 @@ export function StudentOpportunitiesClient({
                       asChild
                       className="h-9 w-full sm:w-auto sm:px-5"
                     >
-                      <a href={applyUrl} target="_blank" rel="noopener noreferrer">
+                      <a
+                        href={applyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          trackOpportunityClick(opp.id, eventLike ? "register" : "apply")
+                        }
+                      >
                         {eventLike ? "Register Now" : "Apply Now"}
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
@@ -677,6 +701,7 @@ export function OpportunityDetailModal({
                 href={sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => trackOpportunityClick(opp.id, "source")}
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
               >
                 Source Listing <ExternalLink className="h-3 w-3" />
@@ -691,7 +716,14 @@ export function OpportunityDetailModal({
             </Button>
             {applyUrl && !expired ? (
               <Button variant="forest" asChild className="h-10 sm:h-9">
-                <a href={applyUrl} target="_blank" rel="noopener noreferrer">
+                <a
+                  href={applyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    trackOpportunityClick(opp.id, eventLike ? "register" : "apply")
+                  }
+                >
                   {eventLike ? "Register Now" : "Apply Now"}
                   <ExternalLink className="h-4 w-4" />
                 </a>

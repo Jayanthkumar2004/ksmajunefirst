@@ -5,6 +5,7 @@ import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import {
   normalizeOpportunityPayload,
   opportunitySchema,
+  OPPORTUNITY_ADMIN_SELECT,
   OPPORTUNITY_PUBLIC_SELECT,
 } from "@/lib/opportunities";
 
@@ -27,30 +28,40 @@ export async function GET(request: NextRequest) {
   const to = from + pageSize - 1;
 
   const admin = createSupabaseAdminClient();
-  let query = admin
-    .from("opportunities")
-    .select(OPPORTUNITY_PUBLIC_SELECT, { count: "exact" });
+  const runListQuery = (selectCols: string) => {
+    let query = admin
+      .from("opportunities")
+      .select(selectCols, { count: "exact" });
 
-  if (q) {
-    const safe = q.replace(/[%,()]/g, " ");
-    query = query.or(`title.ilike.%${safe}%,company_name.ilike.%${safe}%,location.ilike.%${safe}%`);
+    if (q) {
+      const safe = q.replace(/[%,()]/g, " ");
+      query = query.or(`title.ilike.%${safe}%,company_name.ilike.%${safe}%,location.ilike.%${safe}%`);
+    }
+    if (category !== "all") query = query.eq("category", category);
+    if (status !== "all") query = query.eq("status", status);
+    if (published === "published") query = query.eq("is_published", true);
+    if (published === "draft") query = query.eq("is_published", false);
+
+    if (sort === "deadline_asc") {
+      query = query.order("application_deadline", { ascending: true, nullsFirst: false });
+    } else if (sort === "event_asc") {
+      query = query.order("event_date", { ascending: true, nullsFirst: false });
+    } else if (sort === "created_asc") {
+      query = query.order("created_at", { ascending: true });
+    } else if (sort === "clicks_desc") {
+      query = query.order("clicks_count", { ascending: false });
+    } else {
+      query = query.order("created_at", { ascending: false });
+    }
+    return query.range(from, to);
+  };
+
+  let res = await runListQuery(OPPORTUNITY_ADMIN_SELECT);
+  if (isMissingSchemaError(res.error) && /(clicks_count|unique_clicks_count)/i.test(res.error?.message ?? "")) {
+    res = await runListQuery(OPPORTUNITY_PUBLIC_SELECT);
   }
-  if (category !== "all") query = query.eq("category", category);
-  if (status !== "all") query = query.eq("status", status);
-  if (published === "published") query = query.eq("is_published", true);
-  if (published === "draft") query = query.eq("is_published", false);
 
-  if (sort === "deadline_asc") {
-    query = query.order("application_deadline", { ascending: true, nullsFirst: false });
-  } else if (sort === "event_asc") {
-    query = query.order("event_date", { ascending: true, nullsFirst: false });
-  } else if (sort === "created_asc") {
-    query = query.order("created_at", { ascending: true });
-  } else {
-    query = query.order("created_at", { ascending: false });
-  }
-
-  const { data, count, error } = await query.range(from, to);
+  const { data, count, error } = res;
   if (error) {
     if (isMissingSchemaError(error)) {
       return NextResponse.json(

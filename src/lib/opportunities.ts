@@ -54,6 +54,8 @@ export interface Opportunity {
   is_enabled: boolean;
   status: OpportunityStatus;
   last_verified_at: string | null;
+  clicks_count?: number;
+  unique_clicks_count?: number;
   created_by?: string | null;
   created_at: string;
   updated_at: string;
@@ -107,6 +109,8 @@ export const STUDENT_FILTER_GROUPS: Array<{
 
 export const OPPORTUNITY_PUBLIC_SELECT =
   "id, title, company_name, category, description, eligibility, required_skills, qualification, graduation_batch, location, work_mode, salary_stipend, application_url, source_url, registration_start_date, application_deadline, event_date, logo_url, is_featured, is_verified, is_published, is_enabled, status, last_verified_at, created_at, updated_at";
+
+export const OPPORTUNITY_ADMIN_SELECT = `${OPPORTUNITY_PUBLIC_SELECT}, clicks_count, unique_clicks_count`;
 
 export function safeExternalUrl(url: string | null | undefined): string | null {
   if (!url) return null;

@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  MousePointerClick,
   Pencil,
   Plus,
   Power,
@@ -159,10 +160,12 @@ export function AdminOpportunitiesManager({
   initialItems,
   initialTotal,
   migrationRequired = false,
+  clicksMigrationRequired = false,
 }: {
   initialItems: Opportunity[];
   initialTotal: number;
   migrationRequired?: boolean;
+  clicksMigrationRequired?: boolean;
 }) {
   const [items, setItems] = useState<Opportunity[]>(initialItems);
   const [total, setTotal] = useState(initialTotal);
@@ -368,7 +371,14 @@ export function AdminOpportunitiesManager({
         </div>
       )}
 
-      {/* Filters Toolbar */}
+      {clicksMigrationRequired && !migrationRequired && (
+        <div className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3.5 text-xs">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <div className="text-muted-foreground">
+            Run <code className="rounded bg-elevated px-1 py-0.5 text-foreground">supabase/migrations/0016_opportunity_clicks.sql</code> in Supabase SQL Editor to activate live Register/Apply click counts.
+          </div>
+        </div>
+      )}
       <Card>
         <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="relative sm:col-span-2 lg:col-span-1">
@@ -438,6 +448,7 @@ export function AdminOpportunitiesManager({
             <option value="created_asc">Oldest First</option>
             <option value="deadline_asc">Deadline Soonest</option>
             <option value="event_asc">Event Soonest</option>
+            <option value="clicks_desc">Most Clicked</option>
           </select>
         </CardContent>
       </Card>
@@ -478,6 +489,10 @@ export function AdminOpportunitiesManager({
                     <Badge variant={getStatusVariant(opp.status)} className="text-[10px]">
                       {STATUS_LABELS[opp.status]}
                     </Badge>
+                    <span className="inline-flex items-center gap-1 rounded border border-border bg-elevated/50 px-1.5 py-0.5 font-medium tabular-nums text-foreground">
+                      <MousePointerClick className="h-3 w-3 text-primary" />
+                      {opp.clicks_count ?? 0} clicks ({opp.unique_clicks_count ?? 0} members)
+                    </span>
                     <span>{opp.location || WORK_MODE_LABELS[opp.work_mode]}</span>
                     {opp.application_deadline && (
                       <span className="tabular-nums">Due {formatDate(opp.application_deadline)}</span>
@@ -581,6 +596,7 @@ export function AdminOpportunitiesManager({
                 <th className="px-4 py-3 font-medium">Company</th>
                 <th className="px-4 py-3 font-medium">Location</th>
                 <th className="px-4 py-3 font-medium">Deadline</th>
+                <th className="px-4 py-3 font-medium">Clicks</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Published</th>
                 <th className="px-4 py-3 font-medium">Created</th>
@@ -590,13 +606,13 @@ export function AdminOpportunitiesManager({
             <tbody className="divide-y divide-border">
               {loadingList ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={10} className="px-4 py-10 text-center text-muted-foreground">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={10} className="px-4 py-10 text-center text-muted-foreground">
                     No opportunities found. Click &ldquo;Add Opportunity&rdquo; to create one.
                   </td>
                 </tr>
@@ -634,6 +650,15 @@ export function AdminOpportunitiesManager({
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-muted-foreground tabular-nums">
                         {formatDate(opp.application_deadline)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                        <div className="inline-flex items-center gap-1 font-medium text-foreground">
+                          <MousePointerClick className="h-3.5 w-3.5 text-primary" />
+                          {opp.clicks_count ?? 0}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {opp.unique_clicks_count ?? 0} members
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <Badge variant={getStatusVariant(opp.status)} className="text-[10px]">
