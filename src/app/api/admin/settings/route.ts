@@ -13,6 +13,9 @@ const updateSettingSchema = z.object({
 });
 
 export async function PATCH(request: NextRequest) {
+  const auth = await requireApiRoles(["super_admin", "admin"]);
+  if ("response" in auth) return auth.response;
+
   const rawBody = await request.json().catch(() => null);
   const parsed = updateSettingSchema.safeParse(rawBody);
   if (!parsed.success) {
@@ -21,8 +24,9 @@ export async function PATCH(request: NextRequest) {
 
   const isLandingKey =
     parsed.data.key === "landing_faqs" || parsed.data.key === "landing_levels";
-  const auth = await requireApiRoles(isLandingKey ? ["super_admin", "admin"] : ["super_admin"]);
-  if ("response" in auth) return auth.response;
+  if (!isLandingKey && !auth.ctx.roles.includes("super_admin")) {
+    return NextResponse.json({ error: "Forbidden: super admin permissions required" }, { status: 403 });
+  }
 
   const admin = createSupabaseAdminClient();
   const { data: prev } = await admin.from("platform_settings").select("*").eq("key", parsed.data.key).single();
