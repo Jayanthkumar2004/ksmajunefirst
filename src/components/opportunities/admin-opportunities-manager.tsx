@@ -442,9 +442,137 @@ export function AdminOpportunitiesManager({
         </CardContent>
       </Card>
 
-      {/* Table */}
+      {/* Table (Desktop) + Stacked Cards (Mobile) */}
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="divide-y divide-border md:hidden">
+          {loadingList ? (
+            <div className="px-4 py-10 text-center text-muted-foreground">
+              <Loader2 className="mx-auto h-5 w-5 animate-spin" />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="px-4 py-10 text-center text-xs text-muted-foreground">
+              No opportunities found. Click &ldquo;Add Opportunity&rdquo; to create one.
+            </div>
+          ) : (
+            items.map((opp) => {
+              const busy = busyId === opp.id;
+              return (
+                <div key={opp.id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 font-medium text-foreground">
+                        <span className="truncate text-sm">{opp.title}</span>
+                        {opp.is_featured && <Sparkles className="h-3.5 w-3.5 shrink-0 text-warning" />}
+                        {opp.is_verified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-success" />}
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {opp.company_name} &middot; {CATEGORY_LABELS[opp.category] ?? opp.category}
+                      </p>
+                    </div>
+                    <Badge variant={opp.is_published ? "success" : "secondary"} className="shrink-0 text-[10px]">
+                      {opp.is_published ? "Published" : "Draft"}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                    <Badge variant={getStatusVariant(opp.status)} className="text-[10px]">
+                      {STATUS_LABELS[opp.status]}
+                    </Badge>
+                    <span>{opp.location || WORK_MODE_LABELS[opp.work_mode]}</span>
+                    {opp.application_deadline && (
+                      <span className="tabular-nums">Due {formatDate(opp.application_deadline)}</span>
+                    )}
+                    {!opp.is_enabled && <span className="text-destructive">Disabled</span>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      className="h-8 gap-1 px-2.5 text-xs"
+                      onClick={() => setPreviewItem(opp)}
+                    >
+                      <Eye className="h-3.5 w-3.5" /> Preview
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      className="h-8 gap-1 px-2.5 text-xs"
+                      onClick={() => openEdit(opp)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      title={opp.is_published ? "Unpublish" : "Publish"}
+                      onClick={() =>
+                        void handleQuickAction(
+                          opp.id,
+                          "toggle_publish",
+                          opp.is_published ? "Unpublished" : "Published to students",
+                        )
+                      }
+                      className="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-elevated hover:text-primary"
+                    >
+                      {opp.is_published ? <EyeOff className="h-3.5 w-3.5" /> : <BadgeCheck className="h-3.5 w-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      title={opp.is_enabled ? "Disable" : "Enable"}
+                      onClick={() =>
+                        void handleQuickAction(opp.id, "toggle_enabled", opp.is_enabled ? "Disabled" : "Enabled")
+                      }
+                      className="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-elevated"
+                    >
+                      <Power className={`h-3.5 w-3.5 ${opp.is_enabled ? "text-success" : "text-destructive"}`} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      title={opp.is_featured ? "Unfeature" : "Mark Featured"}
+                      onClick={() =>
+                        void handleQuickAction(
+                          opp.id,
+                          "toggle_featured",
+                          opp.is_featured ? "Removed from featured" : "Marked as featured",
+                        )
+                      }
+                      className="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-elevated"
+                    >
+                      <Sparkles className={`h-3.5 w-3.5 ${opp.is_featured ? "text-warning" : ""}`} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      title="Duplicate"
+                      onClick={() =>
+                        void handleQuickAction(opp.id, "duplicate", "Opportunity duplicated as draft")
+                      }
+                      className="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-elevated"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      title="Delete"
+                      onClick={() => setDeleteTarget(opp)}
+                      className="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-elevated hover:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-border bg-elevated/50 text-[11px] uppercase tracking-wider text-muted-foreground">
               <tr>

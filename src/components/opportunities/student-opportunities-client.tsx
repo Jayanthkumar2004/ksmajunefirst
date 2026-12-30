@@ -13,11 +13,11 @@ import {
   MapPin,
   Search,
   Sparkles,
+  Trophy,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import {
@@ -35,22 +35,46 @@ import { formatDate } from "@/lib/utils";
 
 const PAGE_SIZE = 12;
 
-function getStatusBadgeVariant(
-  status: OpportunityStatus,
-): "success" | "warning" | "destructive" | "secondary" | "outline" {
+function getStatusClasses(status: OpportunityStatus): string {
   switch (status) {
     case "open":
-      return "success";
+      return "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400";
     case "closing_soon":
     case "pending_verification":
-      return "warning";
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
     case "expired":
     case "closed":
-      return "destructive";
+      return "border-destructive/30 bg-destructive/10 text-destructive";
     case "upcoming":
     default:
-      return "secondary";
+      return "border-border bg-elevated text-foreground/80";
   }
+}
+
+function getStatusDot(status: OpportunityStatus): string {
+  switch (status) {
+    case "open":
+      return "bg-emerald-500";
+    case "closing_soon":
+    case "pending_verification":
+      return "bg-amber-500";
+    case "expired":
+    case "closed":
+      return "bg-destructive";
+    case "upcoming":
+    default:
+      return "bg-muted-foreground";
+  }
+}
+
+function isEventCategory(category: Opportunity["category"]): boolean {
+  return (
+    category === "hackathon" ||
+    category === "coding_contest" ||
+    category === "coding_competition" ||
+    category === "workshop" ||
+    category === "technical_event"
+  );
 }
 
 function CompanyAvatar({ name, logoUrl }: { name: string; logoUrl: string | null }) {
@@ -66,21 +90,23 @@ function CompanyAvatar({ name, logoUrl }: { name: string; logoUrl: string | null
         loading="lazy"
         decoding="async"
         onError={() => setImgFailed(true)}
-        className="h-10 w-10 shrink-0 rounded-lg border border-border bg-surface object-contain p-1"
+        className="h-11 w-11 shrink-0 rounded-xl border border-border bg-background object-contain p-1.5"
       />
     );
   }
 
   const initials = name
+    .replace(/[–—-]/g, " ")
     .trim()
     .split(/\s+/)
+    .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0] ?? "")
     .join("")
     .toUpperCase();
 
   return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-accent text-xs font-semibold text-primary">
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 font-heading text-sm font-bold text-primary">
       {initials || "OP"}
     </div>
   );
@@ -105,9 +131,18 @@ export function StudentOpportunitiesClient({
     const timer = window.setTimeout(() => {
       setDebouncedQuery(searchInput.trim().toLowerCase());
       setPage(1);
-    }, 220);
+    }, 200);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [selected]);
 
   const filtered = useMemo(() => {
     const nowMs = Date.now();
@@ -176,20 +211,20 @@ export function StudentOpportunitiesClient({
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+      {/* Page Header */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             Opportunities
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Verified jobs, internships, hackathons, contests, workshops, and scholarships.
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Verified jobs, internships, hackathons, contests, and workshops curated for you.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant="outline" className="tabular-nums">
-            {filtered.length} {filtered.length === 1 ? "listing" : "listings"}
-          </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium tabular-nums text-foreground">
+            {filtered.length} active {filtered.length === 1 ? "listing" : "listings"}
+          </span>
           {expiredCount > 0 && (
             <button
               type="button"
@@ -197,24 +232,34 @@ export function StudentOpportunitiesClient({
                 setShowExpired((v) => !v);
                 setPage(1);
               }}
-              className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-elevated"
+              className="inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground"
             >
-              {showExpired ? "Hide Expired" : `Show Expired (${expiredCount})`}
+              {showExpired ? "Hide Closed" : `Closed (${expiredCount})`}
             </button>
           )}
         </div>
       </div>
 
-      {/* Search & Sort Toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      {/* Search + Sort Bar */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by title, company, skill, or category..."
-            className="pl-9"
+            placeholder="Search role, company, skill, or location..."
+            className="h-10 rounded-lg bg-surface pl-9 text-sm"
           />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
         <select
           value={sortBy}
@@ -223,179 +268,202 @@ export function StudentOpportunitiesClient({
             setPage(1);
           }}
           aria-label="Sort opportunities"
-          className="h-9 rounded-md border border-input bg-surface px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          className="h-10 w-full rounded-lg border border-input bg-surface px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:w-52"
         >
-          <option value="latest">Latest Opportunities</option>
-          <option value="deadline">Deadline Approaching</option>
-          <option value="upcoming">Upcoming Events</option>
+          <option value="latest">Sort: Latest</option>
+          <option value="deadline">Sort: Deadline Soonest</option>
+          <option value="upcoming">Sort: Upcoming Events</option>
         </select>
       </div>
 
-      {/* Category & Mode Filter Pills */}
-      <div className="custom-scrollbar flex gap-2 overflow-x-auto pb-1">
-        {STUDENT_FILTER_GROUPS.map((group) => {
-          const active = activeFilter === group.key;
-          return (
-            <button
-              key={group.key}
-              type="button"
-              onClick={() => {
-                setActiveFilter(group.key);
-                setPage(1);
-              }}
-              className={
-                active
-                  ? "shrink-0 rounded-md border border-primary bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors"
-                  : "shrink-0 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground"
-              }
-            >
-              {group.label}
-            </button>
-          );
-        })}
+      {/* Edge-to-edge swipeable filter pills on mobile */}
+      <div className="-mx-4 px-4 sm:mx-0 sm:px-0">
+        <div className="custom-scrollbar flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1.5">
+          {STUDENT_FILTER_GROUPS.map((group) => {
+            const active = activeFilter === group.key;
+            return (
+              <button
+                key={group.key}
+                type="button"
+                onClick={() => {
+                  setActiveFilter(group.key);
+                  setPage(1);
+                }}
+                className={
+                  active
+                    ? "shrink-0 snap-start rounded-full border border-primary bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground shadow-sm transition-colors"
+                    : "shrink-0 snap-start rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:bg-elevated hover:text-foreground"
+                }
+              >
+                {group.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Listings Grid */}
+      {/* Opportunity Cards — 1-col mobile, balanced 2-col tablet/desktop */}
       {pageItems.length === 0 ? (
         <EmptyState
           title="No matching opportunities"
-          description="Try clearing a filter or searching with different keywords. New verified opportunities are added regularly."
+          description="Try clearing a filter or searching with different keywords. Verified listings are updated regularly."
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {pageItems.map((opp) => {
             const effectiveStatus = getEffectiveStatus(opp);
             const expired = isOpportunityExpired(opp);
             const applyUrl = safeExternalUrl(opp.application_url);
-            const isEventLike =
-              opp.category === "hackathon" ||
-              opp.category === "coding_contest" ||
-              opp.category === "coding_competition" ||
-              opp.category === "workshop" ||
-              opp.category === "technical_event";
+            const eventLike = isEventCategory(opp.category);
+            const visibleSkills = opp.required_skills.slice(0, 3);
+            const extraSkills = Math.max(0, opp.required_skills.length - visibleSkills.length);
 
             return (
-              <Card
+              <article
                 key={opp.id}
-                className="flex flex-col border-border bg-surface transition-colors hover:border-primary/40"
+                className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition-all hover:border-primary/40 hover:shadow-sm"
               >
-                <CardHeader className="space-y-3 p-4 pb-3">
-                  <div className="flex items-start gap-3">
+                {/* Top Strip: Category & Status */}
+                <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-elevated/30 px-4 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {CATEGORY_LABELS[opp.category] ?? opp.category}
+                    </span>
+                    {opp.is_featured && (
+                      <span
+                        title="Featured"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                      >
+                        <Sparkles className="h-2.5 w-2.5" /> Featured
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${getStatusClasses(effectiveStatus)}`}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${getStatusDot(effectiveStatus)}`} />
+                    {STATUS_LABELS[effectiveStatus]}
+                  </span>
+                </div>
+
+                {/* Main Body */}
+                <div className="flex flex-1 flex-col gap-3.5 p-4 sm:p-5">
+                  <div className="flex items-start gap-3.5">
                     <CompanyAvatar name={opp.company_name} logoUrl={opp.logo_url} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className="text-[10px]">
-                          {CATEGORY_LABELS[opp.category] ?? opp.category}
-                        </Badge>
-                        <Badge variant={getStatusBadgeVariant(effectiveStatus)} className="text-[10px]">
-                          {STATUS_LABELS[effectiveStatus]}
-                        </Badge>
-                        {opp.is_featured && (
-                          <Badge variant="secondary" className="gap-1 text-[10px]">
-                            <Sparkles className="h-2.5 w-2.5" /> Featured
-                          </Badge>
-                        )}
-                      </div>
-                      <h2 className="mt-1.5 line-clamp-2 font-heading text-base font-semibold leading-snug text-foreground">
+                      <h2 className="line-clamp-2 font-heading text-base font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
                         {opp.title}
                       </h2>
-                      <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
+                      <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                         <span className="truncate">{opp.company_name}</span>
                         {opp.is_verified && (
                           <BadgeCheck
-                            className="h-3.5 w-3.5 shrink-0 text-success"
+                            className="h-3.5 w-3.5 shrink-0 text-emerald-500"
                             aria-label="Verified opportunity"
                           />
                         )}
                       </p>
                     </div>
                   </div>
-                </CardHeader>
 
-                <CardContent className="flex-1 space-y-3 p-4 pt-0">
-                  <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                  <p className="line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
                     {opp.description}
                   </p>
 
-                  <div className="space-y-1.5 text-xs text-muted-foreground">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      {opp.location && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate max-w-[180px]">{opp.location}</span>
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1">
-                        <Briefcase className="h-3.5 w-3.5 shrink-0" />
+                  {/* Compact Structured Meta Grid */}
+                  <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-background/50 p-3 text-xs sm:grid-cols-2">
+                    <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+                      <span className="truncate text-foreground/90">
+                        {opp.location || WORK_MODE_LABELS[opp.work_mode]}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Briefcase className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+                      <span className="text-foreground/90">
                         {WORK_MODE_LABELS[opp.work_mode] ?? opp.work_mode}
                       </span>
                     </div>
-
-                    {opp.salary_stipend && (
-                      <div className="font-medium text-foreground">{opp.salary_stipend}</div>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      {opp.application_deadline && (
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 shrink-0" />
-                          Deadline: {formatDate(opp.application_deadline)}
-                        </span>
-                      )}
-                      {opp.event_date && (
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3.5 w-3.5 shrink-0" />
-                          Event: {formatDate(opp.event_date)}
-                        </span>
-                      )}
-                    </div>
-
-                    {(opp.graduation_batch || opp.qualification) && (
-                      <div className="flex items-center gap-1">
-                        <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">
-                          {[opp.qualification, opp.graduation_batch ? `Batch: ${opp.graduation_batch}` : null]
-                            .filter(Boolean)
-                            .join(" · ")}
+                    {opp.application_deadline && (
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+                        <span className="truncate tabular-nums text-foreground/90">
+                          Due {formatDate(opp.application_deadline)}
                         </span>
                       </div>
                     )}
+                    {opp.event_date ? (
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Calendar className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+                        <span className="truncate tabular-nums text-foreground/90">
+                          {formatDate(opp.event_date)}
+                        </span>
+                      </div>
+                    ) : opp.graduation_batch ? (
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <GraduationCap className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+                        <span className="truncate text-foreground/90">
+                          Batch: {opp.graduation_batch}
+                        </span>
+                      </div>
+                    ) : null}
                   </div>
 
-                  {opp.required_skills.length > 0 && (
-                    <div className="flex flex-wrap gap-1 pt-0.5">
-                      {opp.required_skills.slice(0, 5).map((skill) => (
-                        <Badge key={skill} variant="secondary" className="text-[10px] font-normal">
+                  {/* Highlight strip + single clean skills row */}
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {visibleSkills.map((skill) => (
+                        <span
+                          key={skill}
+                          className="rounded-md border border-border bg-elevated/60 px-2 py-0.5 text-[11px] font-medium text-foreground/85"
+                        >
                           {skill}
-                        </Badge>
+                        </span>
                       ))}
-                      {opp.required_skills.length > 5 && (
-                        <Badge variant="outline" className="text-[10px] font-normal">
-                          +{opp.required_skills.length - 5}
-                        </Badge>
+                      {extraSkills > 0 && (
+                        <span className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          +{extraSkills} more
+                        </span>
                       )}
                     </div>
-                  )}
-                </CardContent>
+                    {opp.salary_stipend && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        <Trophy className="h-3 w-3" />
+                        {opp.salary_stipend}
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-                <CardFooter className="flex items-center justify-between gap-2 border-t border-border p-3.5">
-                  <Button variant="outline" size="sm" onClick={() => setSelected(opp)}>
-                    Details
+                {/* Action Footer — equal-width touch targets on mobile */}
+                <div className="grid grid-cols-2 gap-2.5 border-t border-border/70 bg-elevated/20 p-3.5 sm:flex sm:items-center sm:justify-between sm:px-5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelected(opp)}
+                    className="h-9 w-full sm:w-auto sm:px-4"
+                  >
+                    View Details
                   </Button>
                   {applyUrl && !expired ? (
-                    <Button variant="forest" size="sm" asChild>
+                    <Button
+                      variant="forest"
+                      size="sm"
+                      asChild
+                      className="h-9 w-full sm:w-auto sm:px-5"
+                    >
                       <a href={applyUrl} target="_blank" rel="noopener noreferrer">
-                        {isEventLike ? "Register Now" : "Apply Now"}
+                        {eventLike ? "Register Now" : "Apply Now"}
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     </Button>
                   ) : (
-                    <Button variant="secondary" size="sm" disabled>
-                      {expired ? "Closed" : "Link Unavailable"}
+                    <Button variant="secondary" size="sm" disabled className="h-9 w-full sm:w-auto">
+                      {expired ? "Closed" : "Unavailable"}
                     </Button>
                   )}
-                </CardFooter>
-              </Card>
+                </div>
+              </article>
             );
           })}
         </div>
@@ -403,14 +471,15 @@ export function StudentOpportunitiesClient({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
-          <span>
-            Page {safePage} of {totalPages}
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground sm:flex-row">
+          <span className="tabular-nums">
+            Page {safePage} of {totalPages} &middot; {filtered.length} total
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <Button
               variant="outline"
               size="sm"
+              className="flex-1 sm:flex-none"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
@@ -419,6 +488,7 @@ export function StudentOpportunitiesClient({
             <Button
               variant="outline"
               size="sm"
+              className="flex-1 sm:flex-none"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >
@@ -428,7 +498,6 @@ export function StudentOpportunitiesClient({
         </div>
       )}
 
-      {/* Details Modal */}
       {selected && (
         <OpportunityDetailModal opportunity={selected} onClose={() => setSelected(null)} />
       )}
@@ -447,55 +516,64 @@ export function OpportunityDetailModal({
   const expired = isOpportunityExpired(opp);
   const applyUrl = safeExternalUrl(opp.application_url);
   const sourceUrl = safeExternalUrl(opp.source_url);
-  const isEventLike =
-    opp.category === "hackathon" ||
-    opp.category === "coding_contest" ||
-    opp.category === "coding_competition" ||
-    opp.category === "workshop" ||
-    opp.category === "technical_event";
+  const eventLike = isEventCategory(opp.category);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[1px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="custom-scrollbar max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-elevated sm:p-6"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-elevated sm:max-h-[88vh] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
+        {/* Mobile sheet drag handle */}
+        <div className="flex justify-center pt-2.5 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-border" />
+        </div>
+
+        {/* Sticky Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-border px-4 pb-3.5 pt-3 sm:px-6 sm:pt-5">
+          <div className="flex min-w-0 items-start gap-3">
             <CompanyAvatar name={opp.company_name} logoUrl={opp.logo_url} />
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant="outline">{CATEGORY_LABELS[opp.category] ?? opp.category}</Badge>
-                <Badge variant={getStatusBadgeVariant(effectiveStatus)}>
-                  {STATUS_LABELS[effectiveStatus]}
+                <Badge variant="outline" className="text-[10px]">
+                  {CATEGORY_LABELS[opp.category] ?? opp.category}
                 </Badge>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${getStatusClasses(effectiveStatus)}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${getStatusDot(effectiveStatus)}`} />
+                  {STATUS_LABELS[effectiveStatus]}
+                </span>
                 {opp.is_verified && (
-                  <Badge variant="success" className="gap-1">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
                     <BadgeCheck className="h-3 w-3" /> Verified
-                  </Badge>
+                  </span>
                 )}
               </div>
-              <h3 className="mt-2 font-heading text-xl font-bold text-foreground">{opp.title}</h3>
-              <p className="text-sm text-muted-foreground">{opp.company_name}</p>
+              <h3 className="mt-1.5 font-heading text-lg font-bold leading-snug text-foreground sm:text-xl">
+                {opp.title}
+              </h3>
+              <p className="text-xs text-muted-foreground sm:text-sm">{opp.company_name}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close details"
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-elevated hover:text-foreground"
+            className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-elevated hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-5 space-y-4 text-sm">
+        {/* Scrollable Body */}
+        <div className="custom-scrollbar flex-1 space-y-5 overflow-y-auto px-4 py-4 text-sm sm:px-6 sm:py-5">
           <p className="whitespace-pre-line leading-relaxed text-foreground/90">{opp.description}</p>
 
-          <div className="grid gap-3 rounded-lg border border-border bg-background/60 p-4 text-xs sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-background/60 p-4 text-xs sm:grid-cols-2">
             <div>
               <span className="text-muted-foreground">Location</span>
               <p className="mt-0.5 font-medium text-foreground">{opp.location || "Not specified"}</p>
@@ -519,13 +597,15 @@ export function OpportunityDetailModal({
             {opp.salary_stipend && (
               <div>
                 <span className="text-muted-foreground">Compensation / Prize</span>
-                <p className="mt-0.5 font-medium text-foreground">{opp.salary_stipend}</p>
+                <p className="mt-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                  {opp.salary_stipend}
+                </p>
               </div>
             )}
             {opp.registration_start_date && (
               <div>
                 <span className="text-muted-foreground">Registration Opens</span>
-                <p className="mt-0.5 font-medium text-foreground">
+                <p className="mt-0.5 font-medium tabular-nums text-foreground">
                   {formatDate(opp.registration_start_date)}
                 </p>
               </div>
@@ -533,7 +613,7 @@ export function OpportunityDetailModal({
             {opp.application_deadline && (
               <div>
                 <span className="text-muted-foreground">Application Deadline</span>
-                <p className="mt-0.5 font-medium text-foreground">
+                <p className="mt-0.5 font-medium tabular-nums text-foreground">
                   {formatDate(opp.application_deadline)}
                 </p>
               </div>
@@ -541,73 +621,83 @@ export function OpportunityDetailModal({
             {opp.event_date && (
               <div>
                 <span className="text-muted-foreground">Event Date</span>
-                <p className="mt-0.5 font-medium text-foreground">{formatDate(opp.event_date)}</p>
+                <p className="mt-0.5 font-medium tabular-nums text-foreground">
+                  {formatDate(opp.event_date)}
+                </p>
               </div>
             )}
             <div>
               <span className="text-muted-foreground">Posted</span>
-              <p className="mt-0.5 font-medium text-foreground">{formatDate(opp.created_at)}</p>
+              <p className="mt-0.5 font-medium tabular-nums text-foreground">
+                {formatDate(opp.created_at)}
+              </p>
             </div>
             <div>
               <span className="text-muted-foreground">Last Verified</span>
-              <p className="mt-0.5 font-medium text-foreground">
+              <p className="mt-0.5 font-medium tabular-nums text-foreground">
                 {opp.last_verified_at ? formatDate(opp.last_verified_at) : "Pending verification"}
               </p>
             </div>
           </div>
 
           {opp.eligibility && (
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="space-y-1.5">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Eligibility Criteria
               </h4>
-              <p className="mt-1 text-sm text-foreground/90">{opp.eligibility}</p>
+              <p className="text-sm leading-relaxed text-foreground/90">{opp.eligibility}</p>
             </div>
           )}
 
           {opp.required_skills.length > 0 && (
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="space-y-2">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Required Skills & Tracks
               </h4>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {opp.required_skills.map((skill) => (
-                  <Badge key={skill} variant="secondary">
+                  <span
+                    key={skill}
+                    className="rounded-md border border-border bg-elevated/70 px-2.5 py-1 text-xs font-medium text-foreground/90"
+                  >
                     {skill}
-                  </Badge>
+                  </span>
                 ))}
               </div>
             </div>
           )}
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <div className="flex items-center gap-3 text-xs">
-            {sourceUrl && (
+        {/* Sticky Footer */}
+        <div className="flex flex-col-reverse gap-2.5 border-t border-border bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex items-center justify-center sm:justify-start">
+            {sourceUrl ? (
               <a
                 href={sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
               >
                 Source Listing <ExternalLink className="h-3 w-3" />
               </a>
+            ) : (
+              <span className="text-xs text-muted-foreground">Official listing</span>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={onClose}>
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
+            <Button variant="outline" onClick={onClose} className="h-10 sm:h-9">
               Close
             </Button>
             {applyUrl && !expired ? (
-              <Button variant="forest" asChild>
+              <Button variant="forest" asChild className="h-10 sm:h-9">
                 <a href={applyUrl} target="_blank" rel="noopener noreferrer">
-                  {isEventLike ? "Register Now" : "Apply Now"}
+                  {eventLike ? "Register Now" : "Apply Now"}
                   <ExternalLink className="h-4 w-4" />
                 </a>
               </Button>
             ) : (
-              <Button variant="secondary" disabled>
-                {expired ? "Opportunity Closed" : "Link Unavailable"}
+              <Button variant="secondary" disabled className="h-10 sm:h-9">
+                {expired ? "Closed" : "Unavailable"}
               </Button>
             )}
           </div>
