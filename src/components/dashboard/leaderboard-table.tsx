@@ -29,10 +29,12 @@ export function LeaderboardTable({
   entries: initialEntries,
   scopeLabel,
   adminResetEnabled = false,
+  currentUserId,
 }: {
   entries: LeaderboardEntry[];
   scopeLabel: string;
   adminResetEnabled?: boolean;
+  currentUserId?: string;
 }) {
   const router = useRouter();
   const [entries, setEntries] = useState(initialEntries);
@@ -152,10 +154,12 @@ export function LeaderboardTable({
             <>
               {/* Mobile card layout: fits cleanly with zero horizontal overflow */}
               <div className="divide-y divide-border md:hidden">
-                {filtered.map((row) => (
+                {filtered.map((row) => {
+                  const isMe = Boolean(currentUserId && row.student_id === currentUserId);
+                  return (
                   <div
                     key={row.student_id}
-                    className={`space-y-3 px-4 py-3.5 ${row.rank <= 3 ? "bg-accent/25" : ""}`}
+                    className={`space-y-3 px-4 py-3.5 ${isMe ? "bg-primary/10" : row.rank <= 3 ? "bg-accent/25" : ""}`}
                   >
                     <div className="flex items-center justify-between gap-2.5">
                       <div className="flex min-w-0 items-center gap-2.5">
@@ -167,6 +171,7 @@ export function LeaderboardTable({
                         <UserAvatar src={row.avatar_url} name={row.full_name} size="sm" />
                         <span className="truncate text-sm font-semibold text-foreground">
                           {row.full_name}
+                          {isMe && <Badge variant="info" className="ml-1.5 text-[9px]">You</Badge>}
                         </span>
                       </div>
                       <div className="shrink-0 text-right">
@@ -228,7 +233,8 @@ export function LeaderboardTable({
                       </Button>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Desktop table layout */}
@@ -249,8 +255,10 @@ export function LeaderboardTable({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {filtered.map((row) => (
-                      <tr key={row.student_id} className={row.rank <= 3 ? "bg-accent/25" : ""}>
+                    {filtered.map((row) => {
+                      const isMe = Boolean(currentUserId && row.student_id === currentUserId);
+                      return (
+                      <tr key={row.student_id} className={isMe ? "bg-primary/10" : row.rank <= 3 ? "bg-accent/25" : ""}>
                         <td className="py-3 pr-4">
                           <span
                             className={`inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded-md px-2 font-heading text-xs font-bold tabular-nums ${rankBadgeClass(row.rank)}`}
@@ -262,6 +270,7 @@ export function LeaderboardTable({
                           <div className="flex items-center gap-2.5">
                             <UserAvatar src={row.avatar_url} name={row.full_name} size="sm" />
                             <span className="font-medium text-foreground">{row.full_name}</span>
+                            {isMe && <Badge variant="info" className="text-[10px]">You</Badge>}
                           </div>
                         </td>
                         <td className="py-3 pr-4 text-right font-bold tabular-nums text-primary">
@@ -296,7 +305,8 @@ export function LeaderboardTable({
                           </td>
                         )}
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
