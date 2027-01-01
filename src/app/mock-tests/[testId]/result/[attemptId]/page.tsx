@@ -6,6 +6,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime, formatPercentage } from "@/lib/utils";
+import { TEST_FORMAT_LABELS, inferTestFormat, type SectionBreakdownItem } from "@/lib/mock-tests";
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +22,12 @@ export default async function MockTestResultPage({
   const [attRes, ansRes] = await Promise.all([
     admin
       .from("mock_test_attempts")
-      .select("*, mock_tests(title, company_name)")
+      .select("*, mock_tests(title, company_name, test_format)")
       .eq("id", params.attemptId)
       .maybeSingle(),
     admin
       .from("mock_test_answers")
-      .select("id, is_correct, marks_awarded, answer_text, questions(prompt, subject, explanation), coding_problems(title)")
+      .select("id, is_correct, marks_awarded, answer_text, code_language, questions(prompt, subject, explanation), coding_problems(title)")
       .eq("attempt_id", params.attemptId),
   ]);
 
@@ -48,17 +49,26 @@ export default async function MockTestResultPage({
     coding_passed_tests: number;
     coding_total_tests: number;
     coding_marks_obtained: number;
+    coding_total_marks?: number;
+    mcq_marks_obtained?: number;
+    mcq_total_marks?: number;
+    section_breakdown?: SectionBreakdownItem[];
     submitted_at: string | null;
-    mock_tests?: { title?: string; company_name?: string | null } | null;
+    mock_tests?: { title?: string; company_name?: string | null; test_format?: string | null } | null;
   };
 
   const rows = (ansRes.data ?? []) as unknown as Array<{
     id: string;
     is_correct: boolean | null;
     marks_awarded: number;
+    code_language?: string | null;
     questions?: { prompt?: string; subject?: string | null; explanation?: string | null } | null;
     coding_problems?: { title?: string } | null;
   }>;
+
+  const sectionBreakdown = Array.isArray(att.section_breakdown) ? att.section_breakdown : [];
+  const codingRowCount = rows.filter((r) => Boolean(r.coding_problems)).length;
+  const resolvedFormat = inferTestFormat(att.mock_tests?.test_format, rows.length, codingRowCount);
 
   const subjectAgg = new Map<string, { total: number; correct: number }>();
   for (const r of rows) {
@@ -80,9 +90,10 @@ export default async function MockTestResultPage({
         <CardHeader className="flex flex-wrap items-start justify-between gap-3 border-b border-border">
           <div>
             <CardTitle className="text-2xl">{att.mock_tests?.title ?? "Mock Test Result"}</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {att.submitted_at ? `Submitted ${formatDateTime(att.submitted_at)}` : "Completed"}
-              {att.mock_tests?.company_name ? ` · ${att.mock_tests.company_name}` : ""}
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>{att.submitted_at ? `Submitted ${formatDateTime(att.submitted_at)}` : "Completed"}</span>
+              {att.mock_tests?.company_name && <span>&middot; {att.mock_tests.company_name}</span>}
+              <Badge variant="outline" className="text-[10px]">{TEST_FORMAT_LABELS[resolvedFormat]}</Badge>
             </p>
           </div>
           <Badge variant={att.passed ? "success" : "destructive"} className="text-xs px-3 py-1">
@@ -100,6 +111,62 @@ export default async function MockTestResultPage({
           <div className="rounded-lg border border-border p-3 text-center"><div className="text-xs text-primary">Coding Cases</div><div className="mt-1 text-lg font-bold tabular-nums">{att.coding_passed_tests}/{att.coding_total_tests}</div></div>
         </CardContent>
       </Card>
+
+      {(att.mcq_total_marks ?? 0) > 0 || (att.coding_total_marks ?? 0) > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(att.mcq_total_marks ?? 0) > 0 && (
+            <Card>
+              <CardContent className="flex items-center justify-between p-4">
+                <div>
+                  <div className="text-xs text-muted-foreground">MCQ / Objective Score</div>
+                  <div className="mt-1 font-heading text-xl font-bold tabular-nums">
+                    {att.mcq_marks_obtained ?? 0} / {att.mcq_total_marks}
+                  </div>
+                </div>
+                <Badge variant="outline" className="tabular-nums">
+                  {Math.round(((att.mcq_marks_obtained ?? 0) / (att.mcq_total_marks || 1)) * 100)}%
+                </Badge>
+              </CardContent>
+            </Card>
+          )}
+          {(att.coding_total_marks ?? 0) > 0 && (
+            <Card>
+              <CardContent className="flex items-center justify-between p-4">
+                <div>
+                  <div className="text-xs text-muted-foreground">Coding Round Score</div>
+                  <div className="mt-1 font-heading text-xl font-bold tabular-nums">
+                    {att.coding_marks_obtained ?? 0} / {att.coding_total_marks}
+                  </div>
+                </div>
+                <Badge variant="info" className="tabular-nums">
+                  {att.coding_passed_tests}/{att.coding_total_tests} cases
+                </Badge>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      ) : null}
+
+      {sectionBreakdown.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Section-Wise Breakdown</CardTitle></CardHeader>
+          <CardContent className="grid gap-2.5 sm:grid-cols-2">
+            {sectionBreakdown.map((sec, idx) => (
+              <div key={`${sec.section_id ?? idx}`} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-xs">
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-foreground">{sec.section_title}</div>
+                  <div className="text-[10px] text-muted-foreground tabular-nums">
+                    {sec.correct} correct &middot; {sec.incorrect} wrong &middot; {sec.unanswered} skipped
+                  </div>
+                </div>
+                <Badge variant="outline" className="shrink-0 tabular-nums">
+                  {sec.marks_obtained}/{sec.total_marks}
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {subjectAgg.size > 0 && (
         <Card>
@@ -125,7 +192,7 @@ export default async function MockTestResultPage({
               <div key={r.id} className="rounded-lg border border-border bg-background/40 p-3.5 text-xs space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="font-medium text-foreground">
-                    #{idx + 1} {r.coding_problems?.title ? `[Coding] ${r.coding_problems.title}` : r.questions?.prompt}
+                    #{idx + 1} {r.coding_problems?.title ? `[Coding${r.code_language ? ` · ${r.code_language.toUpperCase()}` : ""}] ${r.coding_problems.title}` : r.questions?.prompt}
                   </div>
                   <span className={`inline-flex shrink-0 items-center gap-1 font-semibold tabular-nums ${r.is_correct === true ? "text-success" : r.is_correct === false ? "text-destructive" : "text-muted-foreground"}`}>
                     {r.is_correct === true ? <CheckCircle2 className="h-3.5 w-3.5" /> : r.is_correct === false ? <XCircle className="h-3.5 w-3.5" /> : null}

@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { LeaderboardTable } from "@/components/dashboard/leaderboard-table";
+import { StudentLeaderboardTabs } from "@/components/dashboard/student-leaderboard-tabs";
 import type { LeaderboardEntry } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ const getCachedGlobalLeaderboard = unstable_cache(
 );
 
 export default async function StudentLeaderboardPage() {
-  await requireRole(["super_admin", "admin", "student", "mentor"]);
+  const session = await requireRole(["super_admin", "admin", "student", "mentor"]);
   const entries = await getCachedGlobalLeaderboard();
 
   return (
@@ -29,10 +29,10 @@ export default async function StudentLeaderboardPage() {
       <div>
         <h2 className="font-heading text-2xl font-bold text-royal-950">Leaderboard & Rankings</h2>
         <p className="text-sm text-muted-foreground">
-          Server-computed rankings powered by the immutable points ledger.
+          Global platform rankings and test-wise company placement leaderboards.
         </p>
       </div>
-      <LeaderboardTable entries={entries} scopeLabel="Global" />
+      <StudentLeaderboardTabs entries={entries} currentUserId={session.userId} />
     </div>
   );
 }

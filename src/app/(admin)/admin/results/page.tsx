@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { AdminResultsTable, type AdminResultRow } from "@/components/tables/admin-results-table";
+import { type AdminResultRow } from "@/components/tables/admin-results-table";
+import { AdminResultsTabs } from "@/components/tables/admin-results-tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ export default async function AdminResultsPage() {
           Review server-calculated scores and release results to students when ready.
         </p>
       </div>
-      <AdminResultsTable initialRows={rows} />
+      <AdminResultsTabs initialRows={rows} />
     </div>
   );
 }

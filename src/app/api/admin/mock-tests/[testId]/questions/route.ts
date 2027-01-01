@@ -39,11 +39,33 @@ export async function POST(
   }
 
   const admin = createSupabaseAdminClient();
-  const { data: existingLinks } = await admin
-    .from("mock_test_questions")
-    .select("sort_order, question_id, coding_problem_id")
-    .eq("mock_test_id", params.testId)
-    .order("sort_order", { ascending: false });
+  const [testFmtRes, existingLinksRes] = await Promise.all([
+    admin.from("mock_tests").select("id, test_format").eq("id", params.testId).maybeSingle(),
+    admin
+      .from("mock_test_questions")
+      .select("sort_order, question_id, coding_problem_id")
+      .eq("mock_test_id", params.testId)
+      .order("sort_order", { ascending: false }),
+  ]);
+
+  const testFormat = !testFmtRes.error
+    ? ((testFmtRes.data as { test_format?: string } | null)?.test_format ?? "mixed")
+    : "mixed";
+
+  if (testFormat === "mcq_only" && parsed.data.codingProblemIds.length > 0) {
+    return NextResponse.json(
+      { error: "This test is MCQ Only. Switch its Test Format to MCQ + Coding to assign coding problems." },
+      { status: 400 },
+    );
+  }
+  if (testFormat === "coding_only" && parsed.data.questionIds.length > 0) {
+    return NextResponse.json(
+      { error: "This test is Coding Only. Switch its Test Format to MCQ + Coding to assign MCQ questions." },
+      { status: 400 },
+    );
+  }
+
+  const existingLinks = existingLinksRes.data;
 
   let nextOrder =
     ((existingLinks ?? [])[0] as { sort_order?: number } | undefined)?.sort_order !== undefined

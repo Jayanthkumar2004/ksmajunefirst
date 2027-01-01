@@ -9,6 +9,7 @@ import {
   ArrowUp,
   BarChart3,
   BookOpen,
+  Building2,
   CheckCircle2,
   Code2,
   Database,
@@ -16,7 +17,9 @@ import {
   EyeOff,
   FileText,
   FolderPlus,
+  Layers,
   LayoutDashboard,
+  ListChecks,
   Loader2,
   Pencil,
   Plus,
@@ -38,15 +41,22 @@ import {
   MOCK_DIFFICULTIES,
   MOCK_QUESTION_TYPES,
   MOCK_STATUSES,
+  MOCK_TEST_FORMATS,
   QUESTION_TYPE_LABELS,
+  TEST_FORMAT_DESCRIPTIONS,
+  TEST_FORMAT_LABELS,
+  inferTestFormat,
   type MockDifficulty,
   type MockStatus,
   type MockTest,
   type MockTestCategory,
+  type MockTestCompany,
+  type MockTestFormat,
+  type MockTestSection,
 } from "@/lib/mock-tests";
 import { formatDate, formatDateTime, formatPercentage } from "@/lib/utils";
 
-type AdminTab = "dashboard" | "tests" | "questions" | "categories" | "analytics" | "audit";
+type AdminTab = "dashboard" | "tests" | "questions" | "categories" | "companies" | "analytics" | "audit";
 
 interface QuestionRow {
   id: string;
@@ -72,6 +82,7 @@ interface CodingProblemRow {
 
 interface LinkedQuestionRow {
   id: string;
+  section_id: string | null;
   question_id: string | null;
   coding_problem_id: string | null;
   marks: number;
@@ -119,7 +130,9 @@ interface TestFormState {
   title: string;
   description: string;
   category_id: string;
+  company_id: string;
   company_name: string;
+  test_format: MockTestFormat;
   difficulty: MockDifficulty;
   duration_minutes: number;
   passing_percentage: number;
@@ -141,7 +154,9 @@ const EMPTY_TEST_FORM: TestFormState = {
   title: "",
   description: "",
   category_id: "",
+  company_id: "",
   company_name: "",
+  test_format: "mixed",
   difficulty: "medium",
   duration_minutes: 60,
   passing_percentage: 40,
@@ -170,18 +185,22 @@ function toLocalDateTime(iso: string | null | undefined): string {
 export function AdminMockTestsManager({
   initialTests,
   initialCategories,
+  initialCompanies = [],
   migrationRequired = false,
 }: {
   initialTests: MockTest[];
   initialCategories: MockTestCategory[];
+  initialCompanies?: MockTestCompany[];
   migrationRequired?: boolean;
 }) {
   const [tab, setTab] = useState<AdminTab>("dashboard");
   const [tests, setTests] = useState<MockTest[]>(initialTests);
   const [categories, setCategories] = useState<MockTestCategory[]>(initialCategories);
+  const [companies, setCompanies] = useState<MockTestCompany[]>(initialCompanies);
   const [searchQ, setSearchQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [catFilter, setCatFilter] = useState("all");
+  const [formatFilter, setFormatFilter] = useState("all");
   const [includeDeleted, setIncludeDeleted] = useState(false);
 
   const [testModalOpen, setTestModalOpen] = useState(false);
@@ -189,9 +208,17 @@ export function AdminMockTestsManager({
   const [testForm, setTestForm] = useState<TestFormState>(EMPTY_TEST_FORM);
   const [savingTest, setSavingTest] = useState(false);
 
-  // Question Assignment Drawer
+  // Question Assignment & Sections Drawer
   const [manageTest, setManageTest] = useState<MockTest | null>(null);
   const [linkedQuestions, setLinkedQuestions] = useState<LinkedQuestionRow[]>([]);
+  const [sections, setSections] = useState<MockTestSection[]>([]);
+  const [assignSectionId, setAssignSectionId] = useState<string>("");
+  const [newSectionTitle, setNewSectionTitle] = useState("");
+  const [newSectionDuration, setNewSectionDuration] = useState("");
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
+  const [editingSectionTitle, setEditingSectionTitle] = useState("");
+  const [editingSectionDuration, setEditingSectionDuration] = useState("");
+  const [savingSection, setSavingSection] = useState(false);
   const [bankQuestions, setBankQuestions] = useState<QuestionRow[]>([]);
   const [codingProblems, setCodingProblems] = useState<CodingProblemRow[]>([]);
   const [loadingBank, setLoadingBank] = useState(false);
@@ -232,6 +259,11 @@ export function AdminMockTestsManager({
   const [catDesc, setCatDesc] = useState("");
   const [savingCat, setSavingCat] = useState(false);
 
+  // Company Form
+  const [compName, setCompName] = useState("");
+  const [compDesc, setCompDesc] = useState("");
+  const [savingComp, setSavingComp] = useState(false);
+
   // Analytics & Audit
   const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
@@ -243,16 +275,22 @@ export function AdminMockTestsManager({
     const sp = new URLSearchParams({
       status: statusFilter,
       categoryId: catFilter,
+      testFormat: formatFilter,
       q: searchQ,
       includeDeleted: includeDeleted ? "1" : "0",
     });
     const res = await fetch(`/api/admin/mock-tests?${sp.toString()}`);
     if (res.ok) {
-      const data = (await res.json()) as { tests?: MockTest[]; categories?: MockTestCategory[] };
+      const data = (await res.json()) as {
+        tests?: MockTest[];
+        categories?: MockTestCategory[];
+        companies?: MockTestCompany[];
+      };
       setTests(data.tests ?? []);
       if (data.categories) setCategories(data.categories);
+      if (data.companies) setCompanies(data.companies);
     }
-  }, [migrationRequired, statusFilter, catFilter, searchQ, includeDeleted]);
+  }, [migrationRequired, statusFilter, catFilter, formatFilter, searchQ, includeDeleted]);
 
   const loadBank = useCallback(async () => {
     setLoadingBank(true);
@@ -292,14 +330,125 @@ export function AdminMockTestsManager({
     setManageTest(test);
     setSelectedQIds([]);
     setSelectedCIds([]);
+    setAssignSectionId("");
+    setEditingSectionId(null);
     const [detailRes] = await Promise.all([
       fetch(`/api/admin/mock-tests/${test.id}`),
       loadBank(),
     ]);
     if (detailRes.ok) {
-      const d = (await detailRes.json()) as { questions?: LinkedQuestionRow[] };
+      const d = (await detailRes.json()) as {
+        questions?: LinkedQuestionRow[];
+        sections?: MockTestSection[];
+      };
       setLinkedQuestions(d.questions ?? []);
+      setSections(d.sections ?? []);
     }
+  };
+
+  const handleCreateSection = async () => {
+    if (!manageTest || newSectionTitle.trim().length < 2) {
+      toast.error("Enter a section name (at least 2 characters).");
+      return;
+    }
+    setSavingSection(true);
+    try {
+      const res = await fetch(`/api/admin/mock-tests/${manageTest.id}/sections`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newSectionTitle.trim(),
+          sort_order: sections.length,
+          duration_minutes: newSectionDuration ? Number(newSectionDuration) : null,
+        }),
+      });
+      const data = (await res.json()) as { section?: MockTestSection; error?: string };
+      if (!res.ok || !data.section) {
+        toast.error(data.error || "Could not add section");
+        return;
+      }
+      setSections((prev) => [...prev, data.section!]);
+      setNewSectionTitle("");
+      setNewSectionDuration("");
+      toast.success("Section created");
+    } finally {
+      setSavingSection(false);
+    }
+  };
+
+  const handleSaveSectionEdit = async (sec: MockTestSection) => {
+    if (!manageTest || editingSectionTitle.trim().length < 2) return;
+    setSavingSection(true);
+    try {
+      const res = await fetch(`/api/admin/mock-tests/${manageTest.id}/sections`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: sec.id,
+          title: editingSectionTitle.trim(),
+          sort_order: sec.sort_order,
+          duration_minutes: editingSectionDuration ? Number(editingSectionDuration) : null,
+        }),
+      });
+      const data = (await res.json()) as { section?: MockTestSection; error?: string };
+      if (!res.ok || !data.section) {
+        toast.error(data.error || "Failed to rename section");
+        return;
+      }
+      setSections((prev) => prev.map((s) => (s.id === sec.id ? data.section! : s)));
+      setEditingSectionId(null);
+      toast.success("Section updated");
+    } finally {
+      setSavingSection(false);
+    }
+  };
+
+  const handleDeleteSection = async (secId: string) => {
+    if (!manageTest) return;
+    const res = await fetch(`/api/admin/mock-tests/${manageTest.id}/sections?sectionId=${secId}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      toast.error("Could not delete section");
+      return;
+    }
+    setSections((prev) => prev.filter((s) => s.id !== secId));
+    setLinkedQuestions((prev) =>
+      prev.map((lq) => (lq.section_id === secId ? { ...lq, section_id: null } : lq)),
+    );
+    if (assignSectionId === secId) setAssignSectionId("");
+    toast.success("Section removed");
+  };
+
+  const handleMoveSection = async (idx: number, dir: -1 | 1) => {
+    if (!manageTest) return;
+    const target = idx + dir;
+    if (target < 0 || target >= sections.length) return;
+    const next = [...sections];
+    const tmp = next[idx]!;
+    next[idx] = next[target]!;
+    next[target] = tmp;
+    const reordered = next.map((s, i) => ({ ...s, sort_order: i }));
+    setSections(reordered);
+    await fetch(`/api/admin/mock-tests/${manageTest.id}/sections`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: reordered.map((s) => ({ id: s.id, sort_order: s.sort_order })) }),
+    });
+  };
+
+  const handleChangeLinkedSection = async (linkId: string, nextSectionId: string) => {
+    if (!manageTest) return;
+    setLinkedQuestions((prev) =>
+      prev.map((lq) => (lq.id === linkId ? { ...lq, section_id: nextSectionId || null } : lq)),
+    );
+    await fetch(`/api/admin/mock-tests/${manageTest.id}/questions`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [{ id: linkId, section_id: nextSectionId || null }],
+      }),
+    });
   };
 
   const openEditTest = (t: MockTest) => {
@@ -308,7 +457,9 @@ export function AdminMockTestsManager({
       title: t.title,
       description: t.description ?? "",
       category_id: t.category_id ?? "",
+      company_id: t.company_id ?? "",
       company_name: t.company_name ?? "",
+      test_format: inferTestFormat(t.test_format, t.question_count ?? 0, t.coding_count ?? 0),
       difficulty: t.difficulty,
       duration_minutes: t.duration_minutes,
       passing_percentage: t.passing_percentage,
@@ -372,7 +523,11 @@ export function AdminMockTestsManager({
     const res = await fetch(`/api/admin/mock-tests/${manageTest.id}/questions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ questionIds: selectedQIds, codingProblemIds: selectedCIds }),
+      body: JSON.stringify({
+        questionIds: selectedQIds,
+        codingProblemIds: selectedCIds,
+        sectionId: assignSectionId || null,
+      }),
     });
     const data = (await res.json()) as { added?: number; total_marks?: number; error?: string };
     if (!res.ok) {
@@ -549,9 +704,53 @@ export function AdminMockTestsManager({
     }
   };
 
+  const handleCreateCompany = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!compName.trim()) return;
+    setSavingComp(true);
+    try {
+      const res = await fetch("/api/admin/mock-tests/companies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: compName.trim(),
+          description: compDesc.trim(),
+          sort_order: companies.length + 1,
+          is_active: true,
+        }),
+      });
+      const data = (await res.json()) as { company?: MockTestCompany; error?: string };
+      if (!res.ok || !data.company) {
+        toast.error(data.error || "Could not create company");
+        return;
+      }
+      setCompanies((prev) => [...prev, data.company!]);
+      setCompName("");
+      setCompDesc("");
+      toast.success("Company added");
+    } finally {
+      setSavingComp(false);
+    }
+  };
+
+  const handleDeleteCompany = async (id: string, name: string) => {
+    if (!window.confirm(`Delete company "${name}"? Existing tests keep their company name label.`)) return;
+    const res = await fetch(`/api/admin/mock-tests/companies?id=${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      toast.error("Could not delete company");
+      return;
+    }
+    setCompanies((prev) => prev.filter((c) => c.id !== id));
+    toast.success("Company removed");
+  };
+
   const filteredTests = tests.filter((t) => {
     if (statusFilter !== "all" && t.status !== statusFilter) return false;
     if (catFilter !== "all" && t.category_id !== catFilter) return false;
+    if (formatFilter !== "all") {
+      const fmt = inferTestFormat(t.test_format, t.question_count ?? 0, t.coding_count ?? 0);
+      if (fmt !== formatFilter) return false;
+    }
     if (searchQ.trim()) {
       const hay = `${t.title} ${t.company_name ?? ""}`.toLowerCase();
       if (!hay.includes(searchQ.trim().toLowerCase())) return false;
@@ -608,6 +807,7 @@ export function AdminMockTestsManager({
             { key: "tests", label: "All Mock Tests", icon: FileText },
             { key: "questions", label: "Question Bank", icon: Database },
             { key: "categories", label: "Categories", icon: FolderPlus },
+            { key: "companies", label: "Companies", icon: Building2 },
             { key: "analytics", label: "Results & Analytics", icon: BarChart3 },
             { key: "audit", label: "Audit Logs", icon: ShieldAlert },
           ] as Array<{ key: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }>
@@ -661,11 +861,15 @@ export function AdminMockTestsManager({
       {/* ALL MOCK TESTS TAB */}
       {tab === "tests" && (
         <div className="space-y-4">
-          <div className="grid gap-2.5 sm:grid-cols-4">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Search title or company..." className="pl-9" />
             </div>
+            <select value={formatFilter} onChange={(e) => setFormatFilter(e.target.value)} className="h-9 rounded-md border border-input bg-surface px-3 text-xs text-foreground">
+              <option value="all">All Formats</option>
+              {MOCK_TEST_FORMATS.map((f) => <option key={f} value={f}>{TEST_FORMAT_LABELS[f]}</option>)}
+            </select>
             <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-9 rounded-md border border-input bg-surface px-3 text-xs text-foreground">
               <option value="all">All Categories</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -686,6 +890,7 @@ export function AdminMockTestsManager({
                 <thead className="border-b border-border bg-elevated/50 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3 font-medium">Test</th>
+                    <th className="px-4 py-3 font-medium">Format</th>
                     <th className="px-4 py-3 font-medium">Category</th>
                     <th className="px-4 py-3 font-medium">Company</th>
                     <th className="px-4 py-3 font-medium">Questions</th>
@@ -696,13 +901,20 @@ export function AdminMockTestsManager({
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filteredTests.length === 0 ? (
-                    <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">No mock tests found. Create one to get started.</td></tr>
+                    <tr><td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">No mock tests found. Create one to get started.</td></tr>
                   ) : (
-                    filteredTests.map((t) => (
+                    filteredTests.map((t) => {
+                      const fmt = inferTestFormat(t.test_format, t.question_count ?? 0, t.coding_count ?? 0);
+                      return (
                       <tr key={t.id} className="hover:bg-elevated/30">
                         <td className="max-w-[240px] px-4 py-3">
                           <div className="truncate font-medium text-foreground">{t.title}</div>
                           <div className="text-[10px] capitalize text-muted-foreground">{t.difficulty} &middot; {t.attempt_count ?? 0} attempts</div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <Badge variant={fmt === "coding_only" ? "info" : fmt === "mcq_only" ? "outline" : "secondary"} className="text-[10px]">
+                            {TEST_FORMAT_LABELS[fmt]}
+                          </Badge>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{t.mock_test_categories?.name ?? "—"}</td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{t.company_name || "General"}</td>
@@ -732,7 +944,8 @@ export function AdminMockTestsManager({
                           </div>
                         </td>
                       </tr>
-                    ))
+                    );
+                    })
                   )}
                 </tbody>
               </table>
@@ -828,6 +1041,49 @@ export function AdminMockTestsManager({
                   {c.description && <p className="mt-0.5 text-xs text-muted-foreground">{c.description}</p>}
                 </div>
               ))}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* COMPANIES TAB */}
+      {tab === "companies" && (
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Card>
+            <CardHeader><CardTitle className="text-base">Add Company</CardTitle></CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreateCompany} className="space-y-3">
+                <div><Label>Company Name *</Label><Input required value={compName} onChange={(e) => setCompName(e.target.value)} placeholder="e.g., Amazon, Deloitte, Zoho" /></div>
+                <div><Label>Description</Label><Textarea value={compDesc} onChange={(e) => setCompDesc(e.target.value)} rows={2} placeholder="Placement track details..." /></div>
+                <Button type="submit" variant="forest" className="w-full" disabled={savingComp || migrationRequired}>
+                  {savingComp && <Loader2 className="h-4 w-4 animate-spin" />}Add Company
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+          <Card className="lg:col-span-2">
+            <CardHeader><CardTitle className="text-base">Configured Companies ({companies.length})</CardTitle></CardHeader>
+            <CardContent className="grid gap-2 sm:grid-cols-2">
+              {companies.length === 0 ? (
+                <p className="col-span-2 py-6 text-center text-xs text-muted-foreground">No companies added yet. Run migration 0019 or add one on the left.</p>
+              ) : (
+                companies.map((c) => (
+                  <div key={c.id} className="flex items-start justify-between gap-2 rounded-lg border border-border bg-background/50 p-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-foreground">{c.name}</div>
+                      {c.description && <p className="mt-0.5 text-xs text-muted-foreground">{c.description}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      title="Delete company"
+                      onClick={() => void handleDeleteCompany(c.id, c.name)}
+                      className="rounded p-1 text-muted-foreground hover:bg-elevated hover:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
         </div>
@@ -948,9 +1204,61 @@ export function AdminMockTestsManager({
               <button type="button" onClick={() => setTestModalOpen(false)} className="rounded p-1 hover:bg-elevated"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
+              {/* MANDATORY TEST FORMAT SELECTOR */}
+              <div className="space-y-2 sm:col-span-2">
+                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Test Format * (Required)
+                </Label>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {(
+                    [
+                      { key: "mcq_only", icon: ListChecks },
+                      { key: "coding_only", icon: Code2 },
+                      { key: "mixed", icon: Layers },
+                    ] as Array<{ key: MockTestFormat; icon: React.ComponentType<{ className?: string }> }>
+                  ).map(({ key, icon: Icon }) => {
+                    const active = testForm.test_format === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setTestForm({ ...testForm, test_format: key })}
+                        className={`flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors ${
+                          active
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "border-border bg-background/50 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <Icon className={`h-4 w-4 ${active ? "text-primary" : "text-muted-foreground"}`} />
+                          {TEST_FORMAT_LABELS[key]}
+                        </span>
+                        <span className="text-[11px] leading-snug text-muted-foreground">
+                          {TEST_FORMAT_DESCRIPTIONS[key]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="sm:col-span-2"><Label>Test Title *</Label><Input required value={testForm.title} onChange={(e) => setTestForm({ ...testForm, title: e.target.value })} placeholder="e.g., TCS NQT Full Placement Mock Test" /></div>
               <div><Label>Category</Label><select value={testForm.category_id} onChange={(e) => setTestForm({ ...testForm, category_id: e.target.value })} className="h-9 w-full rounded-md border border-input bg-surface px-3 text-sm"><option value="">Select category...</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-              <div><Label>Company Name (Optional)</Label><Input value={testForm.company_name} onChange={(e) => setTestForm({ ...testForm, company_name: e.target.value })} placeholder="e.g., TCS, Infosys, Wipro" /></div>
+              <div>
+                <Label>Company Name (Optional)</Label>
+                <Input
+                  list="mock-test-company-presets"
+                  value={testForm.company_name}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const match = companies.find((c) => c.name.toLowerCase() === val.trim().toLowerCase());
+                    setTestForm({ ...testForm, company_name: val, company_id: match?.id ?? "" });
+                  }}
+                  placeholder="e.g., TCS, Infosys, Wipro"
+                />
+                <datalist id="mock-test-company-presets">
+                  {companies.map((c) => <option key={c.id} value={c.name} />)}
+                </datalist>
+              </div>
               <div><Label>Difficulty</Label><select value={testForm.difficulty} onChange={(e) => setTestForm({ ...testForm, difficulty: e.target.value as MockDifficulty })} className="h-9 w-full rounded-md border border-input bg-surface px-3 text-sm">{MOCK_DIFFICULTIES.map((d) => <option key={d} value={d} className="capitalize">{d}</option>)}</select></div>
               <div><Label>Duration (Minutes)</Label><Input type="number" min={1} max={360} value={testForm.duration_minutes} onChange={(e) => setTestForm({ ...testForm, duration_minutes: Number(e.target.value) })} /></div>
               <div><Label>Passing Percentage (%)</Label><Input type="number" min={0} max={100} value={testForm.passing_percentage} onChange={(e) => setTestForm({ ...testForm, passing_percentage: Number(e.target.value) })} /></div>
@@ -1026,32 +1334,122 @@ export function AdminMockTestsManager({
         </div>
       )}
 
-      {/* ASSIGN & REORDER QUESTIONS MODAL */}
-      {manageTest && (
+      {/* ASSIGN, SECTIONS & REORDER QUESTIONS MODAL */}
+      {manageTest && (() => {
+        const activeFormat = inferTestFormat(
+          manageTest.test_format,
+          manageTest.question_count ?? 0,
+          manageTest.coding_count ?? 0,
+        );
+        const allowMcq = activeFormat !== "coding_only";
+        const allowCoding = activeFormat !== "mcq_only";
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setManageTest(null)}>
-          <div onClick={(e) => e.stopPropagation()} className="custom-scrollbar max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-elevated">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+          <div onClick={(e) => e.stopPropagation()} className="custom-scrollbar max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-elevated space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div>
-                <h2 className="font-heading text-lg font-bold">{manageTest.title}</h2>
-                <p className="text-xs text-muted-foreground">Auto-calculated Total Marks: <strong className="text-foreground">{manageTest.total_marks} pts</strong> &middot; {linkedQuestions.length} assigned</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-heading text-lg font-bold">{manageTest.title}</h2>
+                  <Badge variant={activeFormat === "coding_only" ? "info" : activeFormat === "mcq_only" ? "outline" : "secondary"} className="text-[10px]">
+                    {TEST_FORMAT_LABELS[activeFormat]}
+                  </Badge>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Auto-calculated Total Marks: <strong className="text-foreground">{manageTest.total_marks} pts</strong> &middot; {linkedQuestions.length} assigned &middot; {sections.length} section(s)
+                </p>
               </div>
               <button type="button" onClick={() => setManageTest(null)} className="rounded p-1 hover:bg-elevated"><X className="h-4 w-4" /></button>
             </div>
 
-            <div className="mt-4 grid gap-5 lg:grid-cols-2">
+            {/* SECTIONS BUILDER (Available for all tests, ideal for MCQ + Coding) */}
+            <div className="rounded-lg border border-border bg-background/40 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">Sections Builder</h3>
+                <span className="text-[11px] text-muted-foreground">Add, rename, reorder, delete &amp; set optional duration per section.</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  value={newSectionTitle}
+                  onChange={(e) => setNewSectionTitle(e.target.value)}
+                  placeholder="Section name (e.g., Aptitude, Coding Round)"
+                  className="h-8 flex-1 min-w-[180px] text-xs"
+                />
+                <Input
+                  type="number"
+                  min={1}
+                  max={360}
+                  value={newSectionDuration}
+                  onChange={(e) => setNewSectionDuration(e.target.value)}
+                  placeholder="Min (opt.)"
+                  className="h-8 w-28 text-xs"
+                />
+                <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={savingSection} onClick={() => void handleCreateSection()}>
+                  <Plus className="h-3.5 w-3.5" /> Add Section
+                </Button>
+              </div>
+              {sections.length > 0 && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {sections.map((sec, sIdx) => {
+                    const secItems = linkedQuestions.filter((l) => l.section_id === sec.id);
+                    const secMarks = secItems.reduce((sum, l) => sum + Number(l.marks || 0), 0);
+                    return (
+                      <div key={sec.id} className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2 text-xs">
+                        {editingSectionId === sec.id ? (
+                          <div className="flex flex-1 items-center gap-1.5">
+                            <Input value={editingSectionTitle} onChange={(e) => setEditingSectionTitle(e.target.value)} className="h-7 text-xs" />
+                            <Input type="number" min={1} max={360} value={editingSectionDuration} onChange={(e) => setEditingSectionDuration(e.target.value)} placeholder="min" className="h-7 w-16 text-xs" />
+                            <Button type="button" size="sm" variant="forest" className="h-7 px-2 text-[11px]" onClick={() => void handleSaveSectionEdit(sec)}>Save</Button>
+                          </div>
+                        ) : (
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-foreground">{sec.title}</div>
+                            <div className="text-[10px] text-muted-foreground tabular-nums">
+                              {secItems.length} item(s) &middot; {secMarks} pts
+                              {sec.duration_minutes ? ` · ${sec.duration_minutes}m` : ""}
+                            </div>
+                          </div>
+                        )}
+                        {editingSectionId !== sec.id && (
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <button type="button" title="Move up" onClick={() => void handleMoveSection(sIdx, -1)} className="rounded p-1 hover:bg-elevated"><ArrowUp className="h-3 w-3" /></button>
+                            <button type="button" title="Move down" onClick={() => void handleMoveSection(sIdx, 1)} className="rounded p-1 hover:bg-elevated"><ArrowDown className="h-3 w-3" /></button>
+                            <button type="button" title="Rename section" onClick={() => { setEditingSectionId(sec.id); setEditingSectionTitle(sec.title); setEditingSectionDuration(sec.duration_minutes ? String(sec.duration_minutes) : ""); }} className="rounded p-1 hover:bg-elevated"><Pencil className="h-3 w-3" /></button>
+                            <button type="button" title="Delete section" onClick={() => void handleDeleteSection(sec.id)} className="rounded p-1 text-destructive hover:bg-elevated"><Trash2 className="h-3 w-3" /></button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="grid gap-5 lg:grid-cols-2">
               <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Assigned Questions & Coding Problems</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Assigned Questions &amp; Coding Problems</h3>
                 {linkedQuestions.length === 0 ? (
                   <p className="rounded border border-dashed border-border p-6 text-center text-xs text-muted-foreground">Select items from the right panel to add them to this test.</p>
                 ) : (
                   <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
                     {linkedQuestions.map((lq, idx) => (
                       <div key={lq.id} className="flex items-start justify-between gap-2 rounded-lg border border-border bg-background/50 p-2.5 text-xs">
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <div className="font-medium text-foreground">
                             #{idx + 1} {lq.coding_problems ? `[CODING] ${lq.coding_problems.title}` : lq.questions?.prompt}
                           </div>
-                          <div className="mt-0.5 text-[10px] text-muted-foreground">{lq.marks} pts {lq.negative_marks > 0 ? `· -${lq.negative_marks}` : ""}</div>
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+                            <span>{lq.marks} pts {lq.negative_marks > 0 ? `· -${lq.negative_marks}` : ""}</span>
+                            {sections.length > 0 && (
+                              <select
+                                value={lq.section_id ?? ""}
+                                onChange={(e) => void handleChangeLinkedSection(lq.id, e.target.value)}
+                                className="h-6 rounded border border-input bg-surface px-1.5 text-[10px] text-foreground"
+                              >
+                                <option value="">Unsectioned</option>
+                                {sections.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+                              </select>
+                            )}
+                          </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-0.5">
                           <button type="button" onClick={() => void handleReorder(idx, -1)} className="rounded p-1 hover:bg-elevated"><ArrowUp className="h-3.5 w-3.5" /></button>
@@ -1065,37 +1463,55 @@ export function AdminMockTestsManager({
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Add From Bank / Coding</h3>
-                  <Button variant="forest" size="sm" disabled={selectedQIds.length + selectedCIds.length === 0} onClick={() => void handleAssignSelected()}>
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Add ({selectedQIds.length + selectedCIds.length})
-                  </Button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Add From Bank</h3>
+                  <div className="flex items-center gap-2">
+                    {sections.length > 0 && (
+                      <select
+                        value={assignSectionId}
+                        onChange={(e) => setAssignSectionId(e.target.value)}
+                        aria-label="Target section"
+                        className="h-8 rounded-md border border-input bg-surface px-2 text-[11px] text-foreground"
+                      >
+                        <option value="">No section</option>
+                        {sections.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+                      </select>
+                    )}
+                    <Button variant="forest" size="sm" disabled={selectedQIds.length + selectedCIds.length === 0} onClick={() => void handleAssignSelected()}>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Add ({selectedQIds.length + selectedCIds.length})
+                    </Button>
+                  </div>
                 </div>
-                <div className="max-h-[200px] space-y-1.5 overflow-y-auto rounded-lg border border-border p-2">
-                  <div className="text-[10px] font-semibold uppercase text-muted-foreground px-1">Questions ({bankQuestions.length})</div>
-                  {bankQuestions.map((q) => (
-                    <label key={q.id} className="flex cursor-pointer items-center gap-2 rounded p-1.5 text-xs hover:bg-elevated">
-                      <input type="checkbox" checked={selectedQIds.includes(q.id)} onChange={(e) => setSelectedQIds((prev) => e.target.checked ? [...prev, q.id] : prev.filter((x) => x !== q.id))} className="accent-primary" />
-                      <span className="truncate flex-1">{q.prompt}</span>
-                      <Badge variant="outline" className="text-[10px] shrink-0">{q.default_marks}m</Badge>
-                    </label>
-                  ))}
-                </div>
-                <div className="max-h-[180px] space-y-1.5 overflow-y-auto rounded-lg border border-border p-2">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-muted-foreground px-1"><Code2 className="h-3 w-3" /> Coding Problems ({codingProblems.length})</div>
-                  {codingProblems.map((cp) => (
-                    <label key={cp.id} className="flex cursor-pointer items-center gap-2 rounded p-1.5 text-xs hover:bg-elevated">
-                      <input type="checkbox" checked={selectedCIds.includes(cp.id)} onChange={(e) => setSelectedCIds((prev) => e.target.checked ? [...prev, cp.id] : prev.filter((x) => x !== cp.id))} className="accent-primary" />
-                      <span className="truncate flex-1">{cp.title}</span>
-                      <Badge variant="secondary" className="text-[10px] shrink-0">{cp.total_marks}m</Badge>
-                    </label>
-                  ))}
-                </div>
+                {allowMcq && (
+                  <div className="max-h-[200px] space-y-1.5 overflow-y-auto rounded-lg border border-border p-2">
+                    <div className="text-[10px] font-semibold uppercase text-muted-foreground px-1">MCQ / Objective Questions ({bankQuestions.length})</div>
+                    {bankQuestions.map((q) => (
+                      <label key={q.id} className="flex cursor-pointer items-center gap-2 rounded p-1.5 text-xs hover:bg-elevated">
+                        <input type="checkbox" checked={selectedQIds.includes(q.id)} onChange={(e) => setSelectedQIds((prev) => e.target.checked ? [...prev, q.id] : prev.filter((x) => x !== q.id))} className="accent-primary" />
+                        <span className="truncate flex-1">{q.prompt}</span>
+                        <Badge variant="outline" className="text-[10px] shrink-0">{q.default_marks}m</Badge>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {allowCoding && (
+                  <div className="max-h-[200px] space-y-1.5 overflow-y-auto rounded-lg border border-border p-2">
+                    <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-muted-foreground px-1"><Code2 className="h-3 w-3" /> Coding Problems ({codingProblems.length})</div>
+                    {codingProblems.map((cp) => (
+                      <label key={cp.id} className="flex cursor-pointer items-center gap-2 rounded p-1.5 text-xs hover:bg-elevated">
+                        <input type="checkbox" checked={selectedCIds.includes(cp.id)} onChange={(e) => setSelectedCIds((prev) => e.target.checked ? [...prev, cp.id] : prev.filter((x) => x !== cp.id))} className="accent-primary" />
+                        <span className="truncate flex-1">{cp.title}</span>
+                        <Badge variant="secondary" className="text-[10px] shrink-0">{cp.total_marks}m</Badge>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ADD QUESTION MODAL */}
       {qModalOpen && (

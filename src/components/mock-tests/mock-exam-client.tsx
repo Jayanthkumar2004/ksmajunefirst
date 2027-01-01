@@ -20,7 +20,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MockCodingIde } from "@/components/mock-tests/mock-coding-ide";
-import { QUESTION_TYPE_LABELS, type SafeMockQuestion } from "@/lib/mock-tests";
+import {
+  QUESTION_TYPE_LABELS,
+  TEST_FORMAT_LABELS,
+  type MockTestFormat,
+  type MockTestSection,
+  type SafeMockQuestion,
+} from "@/lib/mock-tests";
 
 type PaletteStatus = "not_visited" | "not_answered" | "answered" | "marked_review" | "answered_marked_review";
 
@@ -54,6 +60,11 @@ export function MockExamClient({
   testId,
   attemptId,
   testTitle,
+  companyName = null,
+  testFormat = "mixed",
+  fullscreenEnabled = true,
+  fullscreenMandatory = false,
+  sections = [],
   expiresAtIso,
   questions,
   initialAnswers,
@@ -61,6 +72,11 @@ export function MockExamClient({
   testId: string;
   attemptId: string;
   testTitle: string;
+  companyName?: string | null;
+  testFormat?: MockTestFormat;
+  fullscreenEnabled?: boolean;
+  fullscreenMandatory?: boolean;
+  sections?: MockTestSection[];
   expiresAtIso: string;
   questions: SafeMockQuestion[];
   initialAnswers: Record<string, SavedMockAnswer>;
@@ -213,7 +229,19 @@ export function MockExamClient({
     const s = answers[q.mock_test_question_id]?.palette_status;
     return s === "marked_review" || s === "answered_marked_review";
   }).length;
+  const notVisitedCount = questions.filter((q) => {
+    const s = answers[q.mock_test_question_id]?.palette_status;
+    return !s || s === "not_visited";
+  }).length;
   const unansweredCount = questions.length - answeredCount;
+  const isCodingOnly = testFormat === "coding_only";
+  const isMcqOnly = testFormat === "mcq_only";
+  const activeSectionId = current?.section_id ?? null;
+
+  const jumpToSection = (sectionId: string) => {
+    const targetIdx = questions.findIndex((q) => q.section_id === sectionId);
+    if (targetIdx >= 0) setCurrentIdx(targetIdx);
+  };
 
   const currentAns = current
     ? answers[current.mock_test_question_id] ?? {
@@ -231,12 +259,19 @@ export function MockExamClient({
       {/* Top Examination Header */}
       <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface/95 px-3 py-2.5 backdrop-blur sm:px-4">
         <div className="min-w-0">
-          <div className="truncate font-heading text-sm font-bold text-foreground sm:text-base">{testTitle}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="truncate font-heading text-sm font-bold text-foreground sm:text-base">{testTitle}</span>
+            {companyName && <Badge variant="secondary" className="text-[10px]">{companyName}</Badge>}
+            <Badge variant={isCodingOnly ? "info" : isMcqOnly ? "outline" : "secondary"} className="text-[10px]">
+              {TEST_FORMAT_LABELS[testFormat]}
+            </Badge>
+          </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
             <span>Q {currentIdx + 1}/{questions.length}</span>
             <span className="text-emerald-600 dark:text-emerald-400">{answeredCount} Answered</span>
-            <span>{unansweredCount} Left</span>
+            <span>{unansweredCount} Unanswered</span>
             <span className="text-amber-600 dark:text-amber-400">{reviewCount} Review</span>
+            <span>{notVisitedCount} Not Visited</span>
             {saving && <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Saving...</span>}
           </div>
         </div>
@@ -245,19 +280,77 @@ export function MockExamClient({
             <Clock className="h-4 w-4" />
             {formatCountdown(secondsLeft)}
           </span>
-          <Button type="button" variant="outline" size="sm" onClick={toggleFullscreen} title="Toggle Fullscreen" className="hidden sm:inline-flex">
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-          </Button>
+          {(fullscreenEnabled || fullscreenMandatory) && (
+            <Button type="button" variant="outline" size="sm" onClick={toggleFullscreen} title="Toggle Fullscreen" className="hidden sm:inline-flex">
+              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </Button>
+          )}
           <Button type="button" variant="forest" size="sm" onClick={() => setConfirmOpen(true)} disabled={submitting}>
-            <Send className="h-3.5 w-3.5" /> Submit
+            <Send className="h-3.5 w-3.5" /> Submit Test
           </Button>
         </div>
       </div>
 
+      {/* Section Switcher Bar (for Mixed / Multi-section Tests) */}
+      {sections.length > 0 && !isCodingOnly && (
+        <div className="custom-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {sections.map((sec) => {
+            const secQs = questions.filter((q) => q.section_id === sec.id);
+            const secDone = secQs.filter((q) => {
+              const st = answers[q.mock_test_question_id]?.palette_status;
+              return st === "answered" || st === "answered_marked_review";
+            }).length;
+            const active = activeSectionId === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => jumpToSection(sec.id)}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-border bg-surface text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                }`}
+              >
+                <span>{sec.title}</span>
+                <span className="rounded bg-elevated px-1.5 py-0.5 text-[10px] tabular-nums">
+                  {secDone}/{secQs.length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Coding-Only Compact Problem Switcher */}
+      {isCodingOnly && questions.length > 1 && (
+        <div className="custom-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {questions.map((q, idx) => {
+            const st = answers[q.mock_test_question_id]?.palette_status ?? "not_visited";
+            const active = idx === currentIdx;
+            return (
+              <button
+                key={q.mock_test_question_id}
+                type="button"
+                onClick={() => setCurrentIdx(idx)}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-border bg-surface text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                }`}
+              >
+                <span className={`h-2 w-2 rounded-full ${st === "answered" || st === "answered_marked_review" ? "bg-emerald-500" : st === "marked_review" ? "bg-amber-500" : "bg-border"}`} />
+                <span>P{idx + 1}: {q.coding_problem?.title ?? `Problem ${idx + 1}`}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Main Workspace + Question Navigator */}
-      <div className="grid gap-4 lg:grid-cols-[1fr_240px]">
+      <div className={isCodingOnly ? "space-y-4" : "grid gap-4 lg:grid-cols-[1fr_256px]"}>
         <div className="min-w-0 space-y-4">
-          {current && currentAns && current.kind === "coding" && current.coding_problem ? (
+          {!isMcqOnly && current && currentAns && current.kind === "coding" && current.coding_problem ? (
             <MockCodingIde
               key={current.mock_test_question_id}
               problem={current.coding_problem}
@@ -278,6 +371,7 @@ export function MockExamClient({
                 <div className="flex items-center gap-2">
                   <Badge variant="outline">Q{currentIdx + 1}</Badge>
                   <Badge variant="secondary">{QUESTION_TYPE_LABELS[current.question_type] ?? current.question_type}</Badge>
+                  {current.section_title && <Badge variant="outline" className="text-[10px]">{current.section_title}</Badge>}
                 </div>
                 <div className="text-xs text-muted-foreground tabular-nums">
                   +{current.marks} pts {current.negative_marks > 0 ? `/ -${current.negative_marks}` : ""}
@@ -354,7 +448,8 @@ export function MockExamClient({
           </div>
         </div>
 
-        {/* Question Navigator Palette */}
+        {/* Question Navigator Palette (hidden in Coding-Only full-width IDE view) */}
+        {!isCodingOnly && (
         <aside className="rounded-xl border border-border bg-surface p-3.5 lg:sticky lg:top-32 lg:self-start">
           <div className="mb-2.5 text-xs font-semibold text-foreground">Question Navigator</div>
           <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8 lg:grid-cols-5">
@@ -372,13 +467,26 @@ export function MockExamClient({
               );
             })}
           </div>
-          <div className="mt-4 space-y-1.5 border-t border-border pt-3 text-[10px] text-muted-foreground">
-            <div className="flex items-center gap-2"><span className="h-3 w-3 rounded bg-emerald-600" /> Answered</div>
-            <div className="flex items-center gap-2"><span className="h-3 w-3 rounded border border-destructive/40 bg-destructive/15" /> Visited, Unanswered</div>
-            <div className="flex items-center gap-2"><span className="h-3 w-3 rounded border border-amber-500 bg-amber-500/20" /> Marked for Review</div>
-            <div className="flex items-center gap-2"><span className="h-3 w-3 rounded border border-border bg-elevated" /> Not Visited</div>
+          <div className="mt-4 grid grid-cols-2 gap-1.5 border-t border-border pt-3 text-[10px] text-muted-foreground">
+            <div className="flex items-center justify-between gap-1 rounded bg-background/50 px-2 py-1">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded bg-emerald-600" /> Answered</span>
+              <span className="font-semibold tabular-nums text-foreground">{answeredCount}</span>
+            </div>
+            <div className="flex items-center justify-between gap-1 rounded bg-background/50 px-2 py-1">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded border border-destructive/40 bg-destructive/15" /> Left</span>
+              <span className="font-semibold tabular-nums text-foreground">{unansweredCount}</span>
+            </div>
+            <div className="flex items-center justify-between gap-1 rounded bg-background/50 px-2 py-1">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded border border-amber-500 bg-amber-500/20" /> Review</span>
+              <span className="font-semibold tabular-nums text-foreground">{reviewCount}</span>
+            </div>
+            <div className="flex items-center justify-between gap-1 rounded bg-background/50 px-2 py-1">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded border border-border bg-elevated" /> Unvisited</span>
+              <span className="font-semibold tabular-nums text-foreground">{notVisitedCount}</span>
+            </div>
           </div>
         </aside>
+        )}
       </div>
 
       {/* Submit Confirmation Modal */}

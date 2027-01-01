@@ -3,7 +3,13 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
 import { hashAssignmentPassword } from "@/lib/security/assignment-password";
 import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
-import { MOCK_TEST_SAFE_SELECT, mockTestSchema, toIsoOrNull } from "@/lib/mock-tests";
+import {
+  MOCK_TEST_LEGACY_SELECT,
+  MOCK_TEST_SAFE_SELECT,
+  inferTestFormat,
+  mockTestSchema,
+  toIsoOrNull,
+} from "@/lib/mock-tests";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,28 +21,35 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const status = searchParams.get("status") || "all";
   const categoryId = searchParams.get("categoryId") || "all";
+  const testFormat = searchParams.get("testFormat") || "all";
   const q = (searchParams.get("q") || "").trim().toLowerCase();
   const includeDeleted = searchParams.get("includeDeleted") === "1";
 
   const admin = createSupabaseAdminClient();
-  let query = admin
-    .from("mock_tests")
-    .select(
-      "id, title, description, category_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, start_date, end_date, status, is_enabled, deleted_at, created_at, updated_at, mock_test_categories(id, name, slug)",
-    )
-    .order("created_at", { ascending: false });
+  const buildQuery = (selectCols: string) => {
+    let query = admin
+      .from("mock_tests")
+      .select(selectCols)
+      .order("created_at", { ascending: false });
+    if (!includeDeleted) query = query.is("deleted_at", null);
+    if (status !== "all") query = query.eq("status", status);
+    if (categoryId !== "all") query = query.eq("category_id", categoryId);
+    return query.limit(200);
+  };
 
-  if (!includeDeleted) query = query.is("deleted_at", null);
-  if (status !== "all") query = query.eq("status", status);
-  if (categoryId !== "all") query = query.eq("category_id", categoryId);
-
-  const [testsRes, catsRes, linksRes, attemptsRes, companiesRes] = await Promise.all([
-    query.limit(200),
+  const [initialTestsRes, catsRes, linksRes, attemptsRes, companiesRes] = await Promise.all([
+    buildQuery(MOCK_TEST_SAFE_SELECT),
     admin.from("mock_test_categories").select("id, name, slug, description, sort_order, is_active").order("sort_order"),
     admin.from("mock_test_questions").select("mock_test_id, coding_problem_id"),
     admin.from("mock_test_attempts").select("mock_test_id, status, percentage, passed"),
     admin.from("mock_test_companies").select("id, name, slug, description, logo_url, sort_order, is_active").order("sort_order"),
   ]);
+
+  let testsRes = initialTestsRes;
+  if (testsRes.error && isMissingSchemaError(testsRes.error)) {
+    const fallback = await buildQuery(MOCK_TEST_LEGACY_SELECT);
+    if (!fallback.error) testsRes = fallback as unknown as typeof initialTestsRes;
+  }
 
   if (testsRes.error) {
     if (isMissingSchemaError(testsRes.error)) {
@@ -68,11 +81,16 @@ export async function GET(request: NextRequest) {
     const c = qCounts.get(id) ?? { total: 0, coding: 0 };
     return {
       ...t,
+      test_format: inferTestFormat(t.test_format as string | undefined, c.total, c.coding),
       question_count: c.total,
       coding_count: c.coding,
       attempt_count: attCounts.get(id) ?? 0,
     };
   });
+
+  if (testFormat !== "all") {
+    tests = tests.filter((t) => String(t.test_format) === testFormat);
+  }
 
   if (q) {
     tests = tests.filter((t) => {
@@ -113,33 +131,45 @@ export async function POST(request: NextRequest) {
     : null;
 
   const admin = createSupabaseAdminClient();
-  const { data, error } = await admin
+  const basePayload = {
+    title: d.title,
+    description: d.description || null,
+    category_id: d.category_id || null,
+    company_id: d.company_id || null,
+    company_name: d.company_name || null,
+    difficulty: d.difficulty,
+    duration_minutes: d.duration_minutes,
+    passing_percentage: d.passing_percentage,
+    negative_marking_enabled: d.negative_marking_enabled,
+    default_negative_marks: d.default_negative_marks,
+    instructions: d.instructions || null,
+    max_attempts: d.max_attempts,
+    start_date: toIsoOrNull(d.start_date),
+    end_date: toIsoOrNull(d.end_date),
+    status: d.status,
+    is_enabled: d.is_enabled,
+    password_protected: d.password_protected,
+    access_password_hash: passwordHash,
+    fullscreen_enabled: d.fullscreen_enabled,
+    fullscreen_mandatory: d.fullscreen_enabled ? d.fullscreen_mandatory : false,
+    created_by: auth.ctx.userId,
+  };
+
+  let { data, error } = await admin
     .from("mock_tests")
-    .insert({
-      title: d.title,
-      description: d.description || null,
-      category_id: d.category_id || null,
-      company_id: d.company_id || null,
-      company_name: d.company_name || null,
-      difficulty: d.difficulty,
-      duration_minutes: d.duration_minutes,
-      passing_percentage: d.passing_percentage,
-      negative_marking_enabled: d.negative_marking_enabled,
-      default_negative_marks: d.default_negative_marks,
-      instructions: d.instructions || null,
-      max_attempts: d.max_attempts,
-      start_date: toIsoOrNull(d.start_date),
-      end_date: toIsoOrNull(d.end_date),
-      status: d.status,
-      is_enabled: d.is_enabled,
-      password_protected: d.password_protected,
-      access_password_hash: passwordHash,
-      fullscreen_enabled: d.fullscreen_enabled,
-      fullscreen_mandatory: d.fullscreen_enabled ? d.fullscreen_mandatory : false,
-      created_by: auth.ctx.userId,
-    })
+    .insert({ ...basePayload, test_format: d.test_format })
     .select(MOCK_TEST_SAFE_SELECT)
     .single();
+
+  if (error && isMissingSchemaError(error)) {
+    const fallback = await admin
+      .from("mock_tests")
+      .insert(basePayload)
+      .select(MOCK_TEST_LEGACY_SELECT)
+      .single();
+    data = fallback.data as unknown as typeof data;
+    error = fallback.error;
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
@@ -150,7 +180,7 @@ export async function POST(request: NextRequest) {
     action: "mock_test.create",
     entityType: "mock_test",
     entityId: (data as { id: string }).id,
-    newValues: { title: d.title, company_name: d.company_name, status: d.status },
+    newValues: { title: d.title, company_name: d.company_name, test_format: d.test_format, status: d.status },
   });
 
   return NextResponse.json({ test: data }, { status: 201 });

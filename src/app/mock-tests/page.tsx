@@ -2,7 +2,7 @@ import { requireRole } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { StudentMockCatalog } from "@/components/mock-tests/student-mock-catalog";
-import type { MockTest, MockTestCategory } from "@/lib/mock-tests";
+import { inferTestFormat, type MockTest, type MockTestCategory } from "@/lib/mock-tests";
 
 export const dynamic = "force-dynamic";
 
@@ -10,11 +10,11 @@ export default async function StudentMockTestsPage() {
   const session = await requireRole(["super_admin", "admin", "student"]);
   const supabase = createSupabaseServerClient();
 
-  const [testsRes, catsRes, linksRes, attRes] = await Promise.all([
+  const [initialTestsRes, catsRes, linksRes, attRes] = await Promise.all([
     supabase
       .from("mock_tests")
       .select(
-        "id, title, description, category_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, max_attempts, start_date, end_date, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, created_at, mock_test_categories(id, name, slug)",
+        "id, title, description, category_id, company_name, test_format, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, max_attempts, start_date, end_date, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, created_at, mock_test_categories(id, name, slug)",
       )
       .eq("status", "published")
       .eq("is_enabled", true)
@@ -35,6 +35,21 @@ export default async function StudentMockTestsPage() {
       .limit(10),
   ]);
 
+  let testsRes = initialTestsRes;
+  if (testsRes.error && isMissingSchemaError(testsRes.error)) {
+    const fb = await supabase
+      .from("mock_tests")
+      .select(
+        "id, title, description, category_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, max_attempts, start_date, end_date, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, created_at, mock_test_categories(id, name, slug)",
+      )
+      .eq("status", "published")
+      .eq("is_enabled", true)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (!fb.error) testsRes = fb as unknown as typeof initialTestsRes;
+  }
+
   const migrationRequired = isMissingSchemaError(testsRes.error);
   const qCounts = new Map<string, { total: number; coding: number }>();
   if (!linksRes.error) {
@@ -48,11 +63,15 @@ export default async function StudentMockTestsPage() {
 
   const tests = migrationRequired
     ? []
-    : ((testsRes.data ?? []) as unknown as MockTest[]).map((t) => ({
-        ...t,
-        question_count: qCounts.get(t.id)?.total ?? 0,
-        coding_count: qCounts.get(t.id)?.coding ?? 0,
-      }));
+    : ((testsRes.data ?? []) as unknown as MockTest[]).map((t) => {
+        const c = qCounts.get(t.id) ?? { total: 0, coding: 0 };
+        return {
+          ...t,
+          test_format: inferTestFormat(t.test_format, c.total, c.coding),
+          question_count: c.total,
+          coding_count: c.coding,
+        };
+      });
 
   const recentAttempts = migrationRequired
     ? []

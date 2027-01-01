@@ -3,7 +3,8 @@ import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
 import { hashAssignmentPassword } from "@/lib/security/assignment-password";
-import { MOCK_TEST_SAFE_SELECT, mockTestSchema, toIsoOrNull } from "@/lib/mock-tests";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
+import { MOCK_TEST_LEGACY_SELECT, MOCK_TEST_SAFE_SELECT, mockTestSchema, toIsoOrNull } from "@/lib/mock-tests";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,9 +21,9 @@ export async function GET(
   if ("response" in auth) return auth.response;
 
   const admin = createSupabaseAdminClient();
-  const [testRes, secRes, linkRes] = await Promise.all([
+  const [initialTestRes, initialSecRes, linkRes] = await Promise.all([
     admin.from("mock_tests").select(MOCK_TEST_SAFE_SELECT).eq("id", params.testId).maybeSingle(),
-    admin.from("mock_test_sections").select("id, mock_test_id, title, instructions, sort_order").eq("mock_test_id", params.testId).order("sort_order"),
+    admin.from("mock_test_sections").select("id, mock_test_id, title, instructions, sort_order, duration_minutes").eq("mock_test_id", params.testId).order("sort_order"),
     admin
       .from("mock_test_questions")
       .select(
@@ -31,6 +32,18 @@ export async function GET(
       .eq("mock_test_id", params.testId)
       .order("sort_order"),
   ]);
+
+  let testRes = initialTestRes;
+  if (testRes.error && isMissingSchemaError(testRes.error)) {
+    const fb = await admin.from("mock_tests").select(MOCK_TEST_LEGACY_SELECT).eq("id", params.testId).maybeSingle();
+    if (!fb.error) testRes = fb as unknown as typeof initialTestRes;
+  }
+
+  let secRes = initialSecRes;
+  if (secRes.error && isMissingSchemaError(secRes.error)) {
+    const fb = await admin.from("mock_test_sections").select("id, mock_test_id, title, instructions, sort_order").eq("mock_test_id", params.testId).order("sort_order");
+    if (!fb.error) secRes = fb as unknown as typeof initialSecRes;
+  }
 
   if (testRes.error || !testRes.data) {
     return NextResponse.json({ error: "Mock test not found" }, { status: 404 });
@@ -123,30 +136,43 @@ export async function PATCH(
     securityUpdates.access_password_hash = hashAssignmentPassword(d.access_password.trim());
   }
 
-  const { data, error } = await admin
+  const baseUpdates = {
+    title: d.title,
+    description: d.description || null,
+    category_id: d.category_id || null,
+    company_id: d.company_id || null,
+    company_name: d.company_name || null,
+    difficulty: d.difficulty,
+    duration_minutes: d.duration_minutes,
+    passing_percentage: d.passing_percentage,
+    negative_marking_enabled: d.negative_marking_enabled,
+    default_negative_marks: d.default_negative_marks,
+    instructions: d.instructions || null,
+    max_attempts: d.max_attempts,
+    start_date: toIsoOrNull(d.start_date),
+    end_date: toIsoOrNull(d.end_date),
+    status: d.status,
+    is_enabled: d.is_enabled,
+    ...securityUpdates,
+  };
+
+  let { data, error } = await admin
     .from("mock_tests")
-    .update({
-      title: d.title,
-      description: d.description || null,
-      category_id: d.category_id || null,
-      company_id: d.company_id || null,
-      company_name: d.company_name || null,
-      difficulty: d.difficulty,
-      duration_minutes: d.duration_minutes,
-      passing_percentage: d.passing_percentage,
-      negative_marking_enabled: d.negative_marking_enabled,
-      default_negative_marks: d.default_negative_marks,
-      instructions: d.instructions || null,
-      max_attempts: d.max_attempts,
-      start_date: toIsoOrNull(d.start_date),
-      end_date: toIsoOrNull(d.end_date),
-      status: d.status,
-      is_enabled: d.is_enabled,
-      ...securityUpdates,
-    })
+    .update({ ...baseUpdates, test_format: d.test_format })
     .eq("id", params.testId)
     .select(MOCK_TEST_SAFE_SELECT)
     .single();
+
+  if (error && isMissingSchemaError(error)) {
+    const fb = await admin
+      .from("mock_tests")
+      .update(baseUpdates)
+      .eq("id", params.testId)
+      .select(MOCK_TEST_LEGACY_SELECT)
+      .single();
+    data = fb.data as unknown as typeof data;
+    error = fb.error;
+  }
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 

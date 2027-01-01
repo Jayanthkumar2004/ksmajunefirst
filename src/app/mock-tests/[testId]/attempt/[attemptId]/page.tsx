@@ -2,7 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { MockExamClient } from "@/components/mock-tests/mock-exam-client";
-import type { SafeMockQuestion } from "@/lib/mock-tests";
+import { inferTestFormat, type MockTestSection, type SafeMockQuestion } from "@/lib/mock-tests";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +15,22 @@ export default async function MockExamAttemptPage({
   const session = await requireRole(["super_admin", "admin", "student"]);
   const admin = createSupabaseAdminClient();
 
-  const [attRes, testRes, linksRes, savedRes] = await Promise.all([
+  const [attRes, initialTestRes, sectionsRes, linksRes, savedRes] = await Promise.all([
     admin
       .from("mock_test_attempts")
       .select("id, mock_test_id, student_id, status, expires_at")
       .eq("id", params.attemptId)
       .maybeSingle(),
-    admin.from("mock_tests").select("id, title").eq("id", params.testId).maybeSingle(),
+    admin
+      .from("mock_tests")
+      .select("id, title, company_name, test_format, fullscreen_enabled, fullscreen_mandatory")
+      .eq("id", params.testId)
+      .maybeSingle(),
+    admin
+      .from("mock_test_sections")
+      .select("id, mock_test_id, title, instructions, sort_order")
+      .eq("mock_test_id", params.testId)
+      .order("sort_order"),
     admin
       .from("mock_test_questions")
       .select("id, section_id, question_id, coding_problem_id, marks, negative_marks, sort_order")
@@ -31,6 +41,16 @@ export default async function MockExamAttemptPage({
       .select("mock_test_question_id, selected_option_ids, answer_text, coding_submission_id, code_language, is_marked_for_review, palette_status")
       .eq("attempt_id", params.attemptId),
   ]);
+
+  let testRes = initialTestRes;
+  if (testRes.error && isMissingSchemaError(testRes.error)) {
+    const fb = await admin
+      .from("mock_tests")
+      .select("id, title, company_name, fullscreen_enabled, fullscreen_mandatory")
+      .eq("id", params.testId)
+      .maybeSingle();
+    if (!fb.error) testRes = fb as unknown as typeof initialTestRes;
+  }
 
   if (!attRes.data || attRes.data.student_id !== session.userId || attRes.data.mock_test_id !== params.testId) {
     notFound();
@@ -77,13 +97,17 @@ export default async function MockExamAttemptPage({
     optsByQ.set(o.question_id, arr);
   }
 
+  const sections = (sectionsRes.data ?? []) as MockTestSection[];
+  const sectionTitleMap = new Map(sections.map((s) => [s.id, s.title]));
+
   const safeQuestions: SafeMockQuestion[] = links.map((l) => {
+    const secTitle = l.section_id ? sectionTitleMap.get(l.section_id) ?? null : null;
     if (l.coding_problem_id && cMap.has(l.coding_problem_id)) {
       const cp = cMap.get(l.coding_problem_id)! as unknown as NonNullable<SafeMockQuestion["coding_problem"]>;
       return {
         mock_test_question_id: l.id,
         section_id: l.section_id,
-        section_title: null,
+        section_title: secTitle,
         question_id: null,
         coding_problem_id: l.coding_problem_id,
         marks: Number(l.marks),
@@ -104,7 +128,7 @@ export default async function MockExamAttemptPage({
     return {
       mock_test_question_id: l.id,
       section_id: l.section_id,
-      section_title: null,
+      section_title: secTitle,
       question_id: l.question_id,
       coding_problem_id: null,
       marks: Number(l.marks),
@@ -149,11 +173,27 @@ export default async function MockExamAttemptPage({
     };
   }
 
+  const testMeta = testRes.data as unknown as {
+    title?: string;
+    company_name?: string | null;
+    test_format?: string | null;
+    fullscreen_enabled?: boolean;
+    fullscreen_mandatory?: boolean;
+  } | null;
+
+  const codingTotal = safeQuestions.filter((q) => q.kind === "coding").length;
+  const resolvedFormat = inferTestFormat(testMeta?.test_format, safeQuestions.length, codingTotal);
+
   return (
     <MockExamClient
       testId={params.testId}
       attemptId={params.attemptId}
-      testTitle={testRes.data?.title ?? "Mock Test"}
+      testTitle={testMeta?.title ?? "Mock Test"}
+      companyName={testMeta?.company_name ?? null}
+      testFormat={resolvedFormat}
+      fullscreenEnabled={Boolean(testMeta?.fullscreen_enabled)}
+      fullscreenMandatory={Boolean(testMeta?.fullscreen_mandatory)}
+      sections={sections}
       expiresAtIso={attRes.data.expires_at}
       questions={safeQuestions}
       initialAnswers={initialAnswers}

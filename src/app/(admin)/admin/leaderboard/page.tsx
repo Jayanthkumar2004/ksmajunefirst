@@ -11,7 +11,7 @@ import type { LeaderboardEntry } from "@/types/domain";
 export const dynamic = "force-dynamic";
 
 export default async function AdminLeaderboardPage() {
-  await requireRole(["super_admin", "admin"]);
+  const session = await requireRole(["super_admin", "admin"]);
   const supabase = createSupabaseServerClient();
 
   const [
@@ -146,6 +146,7 @@ export default async function AdminLeaderboardPage() {
         students={studentRows}
         manualPoints={manualPoints}
         migrationRequired={migrationRequired}
+        currentUserId={session.userId}
       />
     </div>
   );

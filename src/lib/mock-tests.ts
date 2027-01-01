@@ -6,6 +6,21 @@ export type MockDifficulty = (typeof MOCK_DIFFICULTIES)[number];
 export const MOCK_STATUSES = ["draft", "published", "archived"] as const;
 export type MockStatus = (typeof MOCK_STATUSES)[number];
 
+export const MOCK_TEST_FORMATS = ["mcq_only", "coding_only", "mixed"] as const;
+export type MockTestFormat = (typeof MOCK_TEST_FORMATS)[number];
+
+export const TEST_FORMAT_LABELS: Record<MockTestFormat, string> = {
+  mcq_only: "MCQ Only",
+  coding_only: "Coding Only",
+  mixed: "MCQ + Coding",
+};
+
+export const TEST_FORMAT_DESCRIPTIONS: Record<MockTestFormat, string> = {
+  mcq_only: "Objective single/multi choice, true/false & aptitude tests without coding editor.",
+  coding_only: "Timed programming rounds with full-screen Monaco IDE and sandbox test cases.",
+  mixed: "Combined placement mock with customizable sections mixing MCQ and coding problems.",
+};
+
 export const MOCK_QUESTION_TYPES = [
   "single_mcq",
   "multi_mcq",
@@ -60,6 +75,20 @@ export interface MockTestSection {
   title: string;
   instructions: string | null;
   sort_order: number;
+  duration_minutes?: number | null;
+}
+
+export interface SectionBreakdownItem {
+  section_id: string | null;
+  section_title: string;
+  kind: "mcq" | "coding" | "mixed";
+  total_questions: number;
+  answered: number;
+  correct: number;
+  incorrect: number;
+  unanswered: number;
+  marks_obtained: number;
+  total_marks: number;
 }
 
 export interface MockTest {
@@ -69,6 +98,7 @@ export interface MockTest {
   category_id: string | null;
   company_id?: string | null;
   company_name: string | null;
+  test_format?: MockTestFormat;
   difficulty: MockDifficulty;
   duration_minutes: number;
   total_marks: number;
@@ -94,6 +124,9 @@ export interface MockTest {
 }
 
 export const MOCK_TEST_SAFE_SELECT =
+  "id, title, description, category_id, company_id, company_name, test_format, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, start_date, end_date, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, deleted_at, created_at, updated_at, mock_test_categories(id, name, slug)";
+
+export const MOCK_TEST_LEGACY_SELECT =
   "id, title, description, category_id, company_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, start_date, end_date, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, deleted_at, created_at, updated_at, mock_test_categories(id, name, slug)";
 
 export interface SafeMockQuestion {
@@ -139,6 +172,7 @@ export const mockTestSchema = z.object({
   category_id: z.string().uuid().optional().nullable().or(z.literal("")),
   company_id: z.string().uuid().optional().nullable().or(z.literal("")),
   company_name: z.string().trim().max(120).optional().nullable().or(z.literal("")),
+  test_format: z.enum(MOCK_TEST_FORMATS).default("mixed"),
   difficulty: z.enum(MOCK_DIFFICULTIES).default("medium"),
   duration_minutes: z.coerce.number().int().min(1).max(360).default(60),
   passing_percentage: z.coerce.number().min(0).max(100).default(40),
@@ -168,7 +202,31 @@ export const sectionSchema = z.object({
   title: z.string().trim().min(2).max(140),
   instructions: z.string().trim().max(2000).optional().nullable().or(z.literal("")),
   sort_order: z.coerce.number().int().min(0).max(999).default(0),
+  duration_minutes: z.coerce.number().int().min(1).max(360).optional().nullable(),
 });
+
+export function formatDurationSeconds(seconds: number | null | undefined): string {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h}h ${m}m ${rem}s`;
+  if (m > 0) return `${m}m ${rem}s`;
+  return `${rem}s`;
+}
+
+export function inferTestFormat(
+  explicitFormat: string | null | undefined,
+  questionCount: number,
+  codingCount: number,
+): MockTestFormat {
+  if (explicitFormat === "mcq_only" || explicitFormat === "coding_only" || explicitFormat === "mixed") {
+    return explicitFormat;
+  }
+  if (questionCount > 0 && codingCount === questionCount) return "coding_only";
+  if (questionCount > 0 && codingCount === 0) return "mcq_only";
+  return "mixed";
+}
 
 export const categorySchema = z.object({
   name: z.string().trim().min(2).max(100),

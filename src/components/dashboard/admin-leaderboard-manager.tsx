@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   Award,
+  Building2,
   Code2,
   Coins,
   ListChecks,
@@ -26,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { LeaderboardTable } from "@/components/dashboard/leaderboard-table";
+import { MockTestLeaderboardPanel } from "@/components/mock-tests/mock-test-leaderboard-panel";
 import { formatDateTime, formatPercentage } from "@/lib/utils";
 import type { LeaderboardEntry } from "@/types/domain";
 
@@ -65,14 +67,16 @@ export function AdminLeaderboardManager({
   students: initialStudents,
   manualPoints: initialManualPoints,
   migrationRequired,
+  currentUserId = "",
 }: {
   entries: LeaderboardEntry[];
   students: StudentMetricRow[];
   manualPoints: ManualPointEntry[];
   migrationRequired: boolean;
+  currentUserId?: string;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"rankings" | ManagedMetric>("rankings");
+  const [tab, setTab] = useState<"rankings" | "mock_tests" | ManagedMetric>("rankings");
   const [students, setStudents] = useState(initialStudents);
   const [manualPoints, setManualPoints] = useState(initialManualPoints);
   const [search, setSearch] = useState("");
@@ -553,6 +557,14 @@ export function AdminLeaderboardManager({
         <Button
           type="button"
           size="sm"
+          variant={tab === "mock_tests" ? "royal" : "outline"}
+          onClick={() => setTab("mock_tests")}
+        >
+          <Building2 className="h-4 w-4" /> Mock Test Leaderboard
+        </Button>
+        <Button
+          type="button"
+          size="sm"
           variant={tab === "points" ? "royal" : "outline"}
           onClick={() => setTab("points")}
         >
@@ -578,6 +590,8 @@ export function AdminLeaderboardManager({
 
       {tab === "rankings" ? (
         <LeaderboardTable entries={entries} scopeLabel="Global" />
+      ) : tab === "mock_tests" ? (
+        <MockTestLeaderboardPanel currentUserId={currentUserId} showAdminStats />
       ) : (
         renderMetricSection(tab)
       )}

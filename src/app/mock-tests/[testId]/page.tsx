@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StartMockButton } from "@/components/mock-tests/start-mock-button";
+import { TEST_FORMAT_LABELS, inferTestFormat } from "@/lib/mock-tests";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
 import { formatDateTime, formatPercentage } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -15,11 +17,11 @@ export default async function MockTestDetailPage({ params }: { params: { testId:
   const session = await requireRole(["super_admin", "admin", "student"]);
   const supabase = createSupabaseServerClient();
 
-  const [testRes, linksRes, attRes] = await Promise.all([
+  const [initialTestRes, linksRes, attRes] = await Promise.all([
     supabase
       .from("mock_tests")
       .select(
-        "id, title, description, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, mock_test_categories(name)",
+        "id, title, description, company_name, test_format, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, mock_test_categories(name)",
       )
       .eq("id", params.testId)
       .eq("status", "published")
@@ -35,6 +37,21 @@ export default async function MockTestDetailPage({ params }: { params: { testId:
       .order("created_at", { ascending: false }),
   ]);
 
+  let testRes = initialTestRes;
+  if (testRes.error && isMissingSchemaError(testRes.error)) {
+    const fb = await supabase
+      .from("mock_tests")
+      .select(
+        "id, title, description, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, mock_test_categories(name)",
+      )
+      .eq("id", params.testId)
+      .eq("status", "published")
+      .eq("is_enabled", true)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (!fb.error) testRes = fb as unknown as typeof initialTestRes;
+  }
+
   if (testRes.error || !testRes.data) notFound();
 
   const test = testRes.data as unknown as {
@@ -42,6 +59,7 @@ export default async function MockTestDetailPage({ params }: { params: { testId:
     title: string;
     description: string | null;
     company_name: string | null;
+    test_format?: string | null;
     difficulty: string;
     duration_minutes: number;
     total_marks: number;
@@ -83,6 +101,9 @@ export default async function MockTestDetailPage({ params }: { params: { testId:
         <CardHeader className="space-y-3 border-b border-border">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">{test.mock_test_categories?.name ?? "Mock Test"}</Badge>
+            <Badge variant="info">
+              {TEST_FORMAT_LABELS[inferTestFormat(test.test_format, links.length, links.filter((l) => Boolean(l.coding_problem_id)).length)]}
+            </Badge>
             <Badge variant={test.difficulty === "hard" ? "destructive" : test.difficulty === "medium" ? "warning" : "success"} className="capitalize">
               {test.difficulty}
             </Badge>

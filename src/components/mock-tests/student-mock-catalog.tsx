@@ -18,7 +18,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/dashboard/empty-state";
-import type { MockTest, MockTestCategory } from "@/lib/mock-tests";
+import {
+  MOCK_TEST_FORMATS,
+  TEST_FORMAT_LABELS,
+  inferTestFormat,
+  type MockTest,
+  type MockTestCategory,
+} from "@/lib/mock-tests";
 import { formatDate, formatPercentage } from "@/lib/utils";
 
 interface RecentAttempt {
@@ -50,6 +56,7 @@ export function StudentMockCatalog({
 }) {
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("all");
+  const [formatFilter, setFormatFilter] = useState("all");
   const [difficulty, setDifficulty] = useState("all");
   const [sortBy, setSortBy] = useState<"latest" | "duration" | "marks">("latest");
 
@@ -67,6 +74,10 @@ export function StudentMockCatalog({
     return tests
       .filter((t) => {
         if (categoryId !== "all" && t.category_id !== categoryId) return false;
+        if (formatFilter !== "all") {
+          const fmt = inferTestFormat(t.test_format, t.question_count ?? 0, t.coding_count ?? 0);
+          if (fmt !== formatFilter) return false;
+        }
         if (difficulty !== "all" && t.difficulty !== difficulty) return false;
         if (q) {
           const hay = `${t.title} ${t.company_name ?? ""} ${t.mock_test_categories?.name ?? ""}`.toLowerCase();
@@ -79,7 +90,7 @@ export function StudentMockCatalog({
         if (sortBy === "marks") return Number(b.total_marks) - Number(a.total_marks);
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
-  }, [tests, search, categoryId, difficulty, sortBy]);
+  }, [tests, search, categoryId, formatFilter, difficulty, sortBy]);
 
   if (migrationRequired) {
     return (
@@ -111,11 +122,15 @@ export function StudentMockCatalog({
       </div>
 
       {/* Filters */}
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tests or company..." className="h-10 pl-9" />
         </div>
+        <select value={formatFilter} onChange={(e) => setFormatFilter(e.target.value)} className="h-10 rounded-md border border-input bg-surface px-3 text-sm text-foreground">
+          <option value="all">All Formats</option>
+          {MOCK_TEST_FORMATS.map((f) => <option key={f} value={f}>{TEST_FORMAT_LABELS[f]}</option>)}
+        </select>
         <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="h-10 rounded-md border border-input bg-surface px-3 text-sm text-foreground">
           <option value="all">All Categories</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -147,9 +162,14 @@ export function StudentMockCatalog({
                 <span className="truncate font-semibold uppercase tracking-wide text-muted-foreground">
                   {t.mock_test_categories?.name ?? "Mock Test"}
                 </span>
-                <Badge variant={t.difficulty === "hard" ? "destructive" : t.difficulty === "medium" ? "warning" : "success"} className="capitalize text-[10px]">
-                  {t.difficulty}
-                </Badge>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Badge variant="outline" className="text-[10px]">
+                    {TEST_FORMAT_LABELS[inferTestFormat(t.test_format, t.question_count ?? 0, t.coding_count ?? 0)]}
+                  </Badge>
+                  <Badge variant={t.difficulty === "hard" ? "destructive" : t.difficulty === "medium" ? "warning" : "success"} className="capitalize text-[10px]">
+                    {t.difficulty}
+                  </Badge>
+                </div>
               </div>
               <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
                 <div>
