@@ -45,7 +45,7 @@ export function PresenceTracker({ userId }: { userId: string }) {
       if (document.visibilityState === "visible") {
         sendHeartbeatThrottled("online");
       }
-    }, 1500);
+    }, 3500);
 
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {

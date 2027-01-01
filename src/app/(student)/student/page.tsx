@@ -491,7 +491,7 @@ export default async function StudentDashboardPage() {
                 <Link
                   key={item.label}
                   href={item.href}
-                  className={`group flex min-w-0 rounded-2xl border p-3.5 transition-all hover:-translate-y-0.5 sm:min-h-[212px] sm:flex-col sm:justify-between sm:rounded-3xl sm:p-5 ${item.mobileSpan} ${
+                  className={`group flex min-w-0 rounded-2xl border p-3.5 transition-transform duration-150 hover:-translate-y-0.5 sm:min-h-[212px] sm:flex-col sm:justify-between sm:rounded-3xl sm:p-5 ${item.mobileSpan} ${
                     isWideMobile
                       ? "flex-row items-center justify-between gap-3"
                       : "min-h-[118px] flex-col justify-between"
@@ -535,17 +535,19 @@ export default async function StudentDashboardPage() {
       </div>
 
       {/* 2.5. 30-DAY CODING CONSISTENCY TRACKER (Accepted coding solves only, IST) */}
-      <CodingConsistencyTracker
-        studentId={session.userId}
-        initialAccepted={acceptedCodingSolves}
-      />
+      <div className="mobile-cv-auto">
+        <CodingConsistencyTracker
+          studentId={session.userId}
+          initialAccepted={acceptedCodingSolves}
+        />
+      </div>
 
       {/* 3. BOTTOM WORKSPACE — Optimized action-first order on mobile, exact Reference 2 split on desktop */}
       <div className="flex min-w-0 flex-col gap-5 lg:grid lg:grid-cols-12 lg:gap-6">
         {/* LEFT COLUMN (desktop): Recent Results + Upcoming Examinations */}
         <div className="contents lg:col-span-8 lg:block lg:space-y-6">
           {/* Recent Results */}
-          <section className="order-4 min-w-0 space-y-2.5 sm:space-y-3 lg:order-none">
+          <section className="mobile-cv-auto order-4 min-w-0 space-y-2.5 sm:space-y-3 lg:order-none">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <h2 className="font-heading text-sm font-semibold text-foreground sm:text-base lg:text-lg">
@@ -672,7 +674,7 @@ export default async function StudentDashboardPage() {
           </section>
 
           {/* Upcoming Examinations */}
-          <section className="order-3 min-w-0 space-y-2.5 sm:space-y-3 lg:order-none">
+          <section className="mobile-cv-auto order-3 min-w-0 space-y-2.5 sm:space-y-3 lg:order-none">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-heading text-sm font-semibold text-foreground sm:text-base lg:text-lg">
                 Upcoming Examinations

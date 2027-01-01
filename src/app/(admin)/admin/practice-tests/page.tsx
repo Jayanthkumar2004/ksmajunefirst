@@ -13,7 +13,10 @@ export default async function AdminPracticeTestsPage() {
   const supabase = createSupabaseServerClient();
 
   const [setsRes, qRes] = await Promise.all([
-    supabase.from("practice_sets").select("*").order("created_at", { ascending: false }),
+    supabase
+      .from("practice_sets")
+      .select("id, title, category, description, difficulty, test_type, time_limit_minutes, total_marks, status, is_published, question_ids")
+      .order("created_at", { ascending: false }),
     supabase
       .from("questions")
       .select("id, prompt, question_type, difficulty, topic")

@@ -18,9 +18,18 @@ export default async function AdminModulesPage({
   const supabase = createSupabaseServerClient();
 
   const [coursesRes, modulesRes, lessonsRes, resourcesRes, meetingsRes] = await Promise.all([
-    supabase.from("courses").select("*").order("title"),
-    supabase.from("modules").select("*").order("sort_order"),
-    supabase.from("lessons").select("*").order("sort_order"),
+    supabase
+      .from("courses")
+      .select("id, program_id, title, slug, description, thumbnail_url, duration_days, price_inr, enrollment_capacity, status, created_by, created_at, updated_at")
+      .order("title"),
+    supabase
+      .from("modules")
+      .select("id, course_id, title, description, learning_objectives, start_date, end_date, duration_hours, sort_order, status, created_at, updated_at")
+      .order("sort_order"),
+    supabase
+      .from("lessons")
+      .select("id, module_id, title, description, lesson_type, content_markdown, video_url, external_url, duration_minutes, is_required, sort_order, status, created_at, updated_at")
+      .order("sort_order"),
     supabase
       .from("lesson_resources")
       .select("id, lesson_id, title, resource_type, storage_bucket, storage_path, external_url, mime_type, file_size_bytes, created_at")

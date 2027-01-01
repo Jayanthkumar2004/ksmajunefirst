@@ -10,8 +10,14 @@ export default async function AdminCoursesPage() {
   const supabase = createSupabaseServerClient();
 
   const [coursesRes, programsRes] = await Promise.all([
-    supabase.from("courses").select("*").order("created_at", { ascending: false }),
-    supabase.from("programs").select("*").order("sort_order", { ascending: true }),
+    supabase
+      .from("courses")
+      .select("id, program_id, title, slug, description, thumbnail_url, duration_days, price_inr, enrollment_capacity, status, created_by, created_at, updated_at")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("programs")
+      .select("id, slug, title, tier, tagline, description, duration_days, price_inr, highlights, is_published, sort_order, created_at, updated_at")
+      .order("sort_order", { ascending: true }),
   ]);
 
   return (

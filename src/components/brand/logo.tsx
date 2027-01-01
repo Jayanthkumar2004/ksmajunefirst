@@ -16,6 +16,9 @@ export function BrandLogo({
       <img
         src="/logo.jpg"
         alt="KS-MA-JUNE-FIRST"
+        width={compact ? 28 : 40}
+        height={compact ? 28 : 32}
+        decoding="async"
         className={cn(
           "shrink-0 rounded-md border border-border/60 bg-black object-contain",
           compact ? "h-7 w-7" : "h-8 w-10",

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Loader2, Play, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -86,6 +86,48 @@ export function CodingWorkspace({
     results?: Array<{ index: number; isHidden: boolean; verdict: string }>;
   } | null>(null);
   const [history, setHistory] = useState(initialHistory);
+
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const handleCodeChange = useCallback((val: string | undefined) => {
+    setCode(val ?? "");
+  }, []);
+
+  const editorOptions = useMemo(
+    () =>
+      isMobileViewport
+        ? {
+            fontSize: 13,
+            minimap: { enabled: false },
+            scrollBeyondLastLine: false,
+            automaticLayout: true,
+            wordWrap: "on" as const,
+            folding: false,
+            glyphMargin: false,
+            lineNumbersMinChars: 3,
+            renderLineHighlight: "none" as const,
+            quickSuggestions: false,
+            suggestOnTriggerCharacters: false,
+            parameterHints: { enabled: false },
+            hover: { enabled: "off" as const },
+            scrollbar: { useShadows: false },
+            smoothScrolling: false,
+          }
+        : {
+            fontSize: 14,
+            minimap: { enabled: false },
+            scrollBeyondLastLine: false,
+            automaticLayout: true,
+          },
+    [isMobileViewport],
+  );
 
   const handleLanguageChange = (next: CodingLanguage) => {
     setLanguage(next);
@@ -292,17 +334,12 @@ export function CodingWorkspace({
               </div>
             </div>
             <MonacoEditor
-              height="380px"
+              height={isMobileViewport ? "300px" : "380px"}
               language={MONACO_LANG[language]}
               theme={theme}
               value={code}
-              onChange={(val) => setCode(val ?? "")}
-              options={{
-                fontSize: 14,
-                minimap: { enabled: false },
-                scrollBeyondLastLine: false,
-                automaticLayout: true,
-              }}
+              onChange={handleCodeChange}
+              options={editorOptions}
             />
           </Card>
 

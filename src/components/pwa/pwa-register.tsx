@@ -103,6 +103,10 @@ export function PwaRegister() {
         <img
           src="/icons/icon-192.png"
           alt="KS-MA"
+          width={36}
+          height={36}
+          decoding="async"
+          loading="lazy"
           className="h-9 w-9 shrink-0 rounded-lg bg-black object-contain"
         />
         <div className="min-w-0">

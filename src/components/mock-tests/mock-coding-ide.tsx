@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, Loader2, Play, Send, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -87,6 +87,47 @@ export function MockCodingIde({
   const [testSummary, setTestSummary] = useState<{ passed: number; total: number } | null>(null);
   const [history, setHistory] = useState<Array<{ id: string; language: string; verdict: string; passed: number; total: number; at: string }>>([]);
   const [splitPct, setSplitPct] = useState(44);
+
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const handleEditorChange = useCallback((val: string | undefined) => {
+    setCode(val ?? "");
+  }, []);
+
+  const editorOptions = useMemo(
+    () =>
+      isMobileViewport
+        ? {
+            minimap: { enabled: false },
+            fontSize: 12,
+            scrollBeyondLastLine: false,
+            wordWrap: "on" as const,
+            folding: false,
+            glyphMargin: false,
+            lineNumbersMinChars: 3,
+            renderLineHighlight: "none" as const,
+            quickSuggestions: false,
+            suggestOnTriggerCharacters: false,
+            parameterHints: { enabled: false },
+            hover: { enabled: "off" as const },
+            scrollbar: { useShadows: false },
+            smoothScrolling: false,
+          }
+        : {
+            minimap: { enabled: false },
+            fontSize: 13,
+            scrollBeyondLastLine: false,
+            wordWrap: "on" as const,
+          },
+    [isMobileViewport],
+  );
 
   const handleLanguageChange = (nextLang: string) => {
     setLanguage(nextLang);
@@ -257,17 +298,12 @@ export function MockCodingIde({
 
         <div className="overflow-hidden rounded-lg border border-border">
           <MonacoEditor
-            height="300px"
+            height={isMobileViewport ? "260px" : "300px"}
             language={LANG_TO_MONACO[language] ?? "plaintext"}
             theme={editorTheme}
             value={code}
-            onChange={(val) => setCode(val ?? "")}
-            options={{
-              minimap: { enabled: false },
-              fontSize: 13,
-              scrollBeyondLastLine: false,
-              wordWrap: "on",
-            }}
+            onChange={handleEditorChange}
+            options={editorOptions}
           />
         </div>
 

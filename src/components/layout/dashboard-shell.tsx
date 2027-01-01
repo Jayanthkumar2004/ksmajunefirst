@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Activity,
   Award,
@@ -114,7 +114,7 @@ export function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const breadcrumbs = buildBreadcrumbs(pathname, title);
+  const breadcrumbs = useMemo(() => buildBreadcrumbs(pathname, title), [pathname, title]);
 
   const handleLogout = async () => {
     try {
@@ -190,7 +190,6 @@ export function DashboardShell({
               prefetch={false}
               onMouseEnter={() => router.prefetch(item.href)}
               onFocus={() => router.prefetch(item.href)}
-              onTouchStart={() => router.prefetch(item.href)}
               onClick={() => setMobileOpen(false)}
               title={collapsed && !isMobile ? item.label : undefined}
               className={cn(
@@ -235,7 +234,7 @@ export function DashboardShell({
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "no-print hidden shrink-0 transition-all duration-200 lg:block",
+          "no-print hidden shrink-0 transition-[width] duration-200 lg:block",
           collapsed ? "w-[60px]" : "w-60",
         )}
       >
@@ -246,7 +245,7 @@ export function DashboardShell({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-black/55"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
@@ -256,7 +255,7 @@ export function DashboardShell({
 
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-border bg-surface/95 px-4 backdrop-blur sm:px-6">
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-6 lg:bg-surface/95 lg:backdrop-blur">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"

@@ -257,7 +257,7 @@ export function MockExamClient({
   return (
     <div className="space-y-4">
       {/* Top Examination Header */}
-      <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface/95 px-3 py-2.5 backdrop-blur sm:px-4">
+      <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 sm:px-4 lg:bg-surface/95 lg:backdrop-blur">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate font-heading text-sm font-bold text-foreground sm:text-base">{testTitle}</span>

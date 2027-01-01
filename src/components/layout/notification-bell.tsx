@@ -85,7 +85,7 @@ export function NotificationBell({ userId }: { userId: string }) {
           },
         )
         .subscribe();
-    }, 1200);
+    }, 2200);
 
     return () => {
       active = false;
