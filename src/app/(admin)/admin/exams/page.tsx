@@ -10,7 +10,7 @@ export default async function AdminExamsPage() {
   const supabase = createSupabaseServerClient();
 
   const [coursesRes, questionsRes, examsRes] = await Promise.all([
-    supabase.from("courses").select("*").order("title"),
+    supabase.from("courses").select("id, title").order("title"),
     supabase
       .from("questions")
       .select("id, prompt, question_type, default_marks, default_negative_marks, difficulty")

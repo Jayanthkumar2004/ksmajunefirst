@@ -18,16 +18,24 @@ export default async function StudentAssignmentsPage() {
   const supabase = createSupabaseServerClient();
   const cookieStore = cookies();
 
-  let assignRes = await supabase
-    .from("assignments")
-    .select(
-      "id, title, instructions, due_date, max_marks, allow_text, allow_file, allow_resubmission, is_enabled, password_enabled, assignment_resources(id, title, storage_path)",
-    )
-    .eq("status", "published")
-    .eq("is_enabled", true)
-    .is("deleted_at", null)
-    .order("due_date", { ascending: true });
+  const [initialAssignRes, subsRes] = await Promise.all([
+    supabase
+      .from("assignments")
+      .select(
+        "id, title, instructions, due_date, max_marks, allow_text, allow_file, allow_resubmission, is_enabled, password_enabled, assignment_resources(id, title, storage_path)",
+      )
+      .eq("status", "published")
+      .eq("is_enabled", true)
+      .is("deleted_at", null)
+      .order("due_date", { ascending: true }),
+    supabase
+      .from("assignment_submissions")
+      .select("assignment_id, status, submitted_at, assignment_grades(marks_awarded, feedback, is_published)")
+      .eq("student_id", session.userId)
+      .order("submitted_at", { ascending: false }),
+  ]);
 
+  let assignRes = initialAssignRes;
   if (isMissingSchemaError(assignRes.error)) {
     assignRes = (await supabase
       .from("assignments")
@@ -35,12 +43,6 @@ export default async function StudentAssignmentsPage() {
       .eq("status", "published")
       .order("due_date", { ascending: true })) as typeof assignRes;
   }
-
-  const subsRes = await supabase
-    .from("assignment_submissions")
-    .select("assignment_id, status, submitted_at, assignment_grades(marks_awarded, feedback, is_published)")
-    .eq("student_id", session.userId)
-    .order("submitted_at", { ascending: false });
 
   const rawAssignments = (assignRes.data ?? []) as unknown as Array<{
     id: string;

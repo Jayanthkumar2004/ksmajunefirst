@@ -28,7 +28,7 @@ export default async function StudentCodingPhasesPage() {
   const session = await requireRole(["super_admin", "admin", "student"]);
   const supabase = createSupabaseServerClient();
 
-  const [phasesRes, solvedRes] = await Promise.all([
+  const [phasesRes, solvedRes, initialProbRes] = await Promise.all([
     supabase
       .from("coding_phases")
       .select("id, name, description, difficulty, sort_order")
@@ -42,15 +42,15 @@ export default async function StudentCodingPhasesPage() {
       .select("problem_id")
       .eq("student_id", session.userId)
       .eq("verdict", "accepted"),
+    supabase
+      .from("coding_problems")
+      .select("id, phase_id")
+      .eq("is_published", true)
+      .eq("is_enabled", true)
+      .is("deleted_at", null),
   ]);
 
-  let probRes = await supabase
-    .from("coding_problems")
-    .select("id, phase_id")
-    .eq("is_published", true)
-    .eq("is_enabled", true)
-    .is("deleted_at", null);
-
+  let probRes = initialProbRes;
   if (isMissingSchemaError(probRes.error)) {
     probRes = (await supabase
       .from("coding_problems")

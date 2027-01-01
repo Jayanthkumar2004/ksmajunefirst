@@ -45,7 +45,97 @@ interface CachedSessionEntry {
 
 const SESSION_CACHE_TTL_MS = 60_000;
 const SESSION_CACHE_MAX = 500;
+const SESSION_COOKIE_NAME = "ksma_sc";
 const sessionCache = new Map<string, CachedSessionEntry>();
+
+function toHex(buf: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function getEdgeSigningSecret(): string {
+  return (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    "ksma-edge-sc"
+  );
+}
+
+async function sha256Short(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return toHex(digest).slice(0, 16);
+}
+
+async function hmacSign(payload: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(getEdgeSigningSecret()),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  return toHex(sig).slice(0, 32);
+}
+
+async function encodeSessionCookie(
+  authHash: string,
+  entry: Omit<CachedSessionEntry, "expiresAt">,
+): Promise<string> {
+  const json = JSON.stringify({
+    h: authHash,
+    u: entry.uid,
+    e: entry.email,
+    r: entry.roles,
+    p: entry.profileB64,
+    x: Date.now() + SESSION_CACHE_TTL_MS,
+  });
+  const b64 = btoa(
+    Array.from(new TextEncoder().encode(json), (b) => String.fromCharCode(b)).join(""),
+  );
+  const sig = await hmacSign(b64);
+  return `${b64}.${sig}`;
+}
+
+async function decodeSessionCookie(
+  raw: string | undefined,
+  expectedAuthHash: string,
+): Promise<CachedSessionEntry | null> {
+  if (!raw) return null;
+  const dot = raw.lastIndexOf(".");
+  if (dot <= 0) return null;
+  const b64 = raw.slice(0, dot);
+  const sig = raw.slice(dot + 1);
+  if (!b64 || !sig) return null;
+  const expectedSig = await hmacSign(b64);
+  if (sig.length !== expectedSig.length || sig !== expectedSig) return null;
+  try {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as {
+      h?: string;
+      u?: string;
+      e?: string;
+      r?: UserRole[];
+      p?: string;
+      x?: number;
+    };
+    if (!parsed.u || !parsed.p || !Array.isArray(parsed.r) || !parsed.x) return null;
+    if (parsed.h !== expectedAuthHash) return null;
+    if (Date.now() > parsed.x) return null;
+    return {
+      uid: parsed.u,
+      email: parsed.e ?? "",
+      roles: parsed.r,
+      profileB64: parsed.p,
+      isBlocked: false,
+      suspensionReason: null,
+      bannedUntil: null,
+      expiresAt: parsed.x,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function buildAuthCookieKey(request: NextRequest): string {
   const sbCookies = request.cookies
@@ -122,13 +212,17 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Fast path: reuse verified auth/roles/profile snapshot for the exact same session cookie
-  // on GET page navigations (20s TTL) so sidebar switching doesn't repeat 2 remote round-trips.
+  // (first in-isolate Map, then HMAC-signed HttpOnly edge cookie across Vercel isolates!)
+  // so sidebar switching skips 2 remote Supabase round-trips (~800ms) securely.
   const isPageGet =
     request.method === "GET" &&
     !pathname.startsWith("/api/") &&
     !pathname.startsWith("/auth/");
+  const authHash = matchedGuard && hasAuthCookie && isPageGet ? await sha256Short(authCookieKey) : "";
   if (matchedGuard && hasAuthCookie && isPageGet) {
-    const cached = getCachedSession(authCookieKey);
+    const cached =
+      getCachedSession(authCookieKey) ??
+      (await decodeSessionCookie(request.cookies.get(SESSION_COOKIE_NAME)?.value, authHash));
     if (cached) {
       if (cached.isBlocked) {
         const suspendedUrl = request.nextUrl.clone();
@@ -276,8 +370,9 @@ export async function updateSession(request: NextRequest) {
       requestHeaders.set("x-ks-verified-profile", encoded);
 
       const cookies = response.cookies.getAll();
+      let signedCookieVal: string | null = null;
       if (isPageGet && hasAuthCookie && cookies.length === 0) {
-        setCachedSession(authCookieKey, {
+        const entry = {
           uid: user.id,
           email: user.email ?? prof.email,
           roles: effectiveRoles,
@@ -285,12 +380,25 @@ export async function updateSession(request: NextRequest) {
           isBlocked: false,
           suspensionReason: prof.suspension_reason ?? null,
           bannedUntil: prof.banned_until ?? null,
-        });
+        };
+        setCachedSession(authCookieKey, entry);
+        if (authHash) {
+          signedCookieVal = await encodeSessionCookie(authHash, entry);
+        }
       }
 
       response = NextResponse.next({ request: { headers: requestHeaders } });
       for (const c of cookies) {
         response.cookies.set(c);
+      }
+      if (signedCookieVal && signedCookieVal.length < 3800) {
+        response.cookies.set(SESSION_COOKIE_NAME, signedCookieVal, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 60,
+        });
       }
     }
   }

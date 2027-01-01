@@ -10,7 +10,7 @@ export default async function AdminMeetingsPage() {
   const supabase = createSupabaseServerClient();
 
   const [coursesRes, meetingsRes] = await Promise.all([
-    supabase.from("courses").select("*").order("title"),
+    supabase.from("courses").select("id, title").order("title"),
     supabase
       .from("meetings")
       .select("id, course_id, title, description, scheduled_start, scheduled_end, meeting_url, materials_url, status")
