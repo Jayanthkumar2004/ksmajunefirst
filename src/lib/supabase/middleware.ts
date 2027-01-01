@@ -11,6 +11,7 @@ const ROLE_PREFIX_MAP: Array<{ prefix: string; allowed: UserRole[] }> = [
   { prefix: "/admin/modules", allowed: ["super_admin", "admin", "instructor"] },
   { prefix: "/admin/question-bank", allowed: ["super_admin", "admin", "instructor"] },
   { prefix: "/admin/exams", allowed: ["super_admin", "admin", "instructor"] },
+  { prefix: "/admin/mock-tests", allowed: ["super_admin", "admin"] },
   { prefix: "/admin/coding", allowed: ["super_admin", "admin", "instructor"] },
   { prefix: "/admin/assignments", allowed: ["super_admin", "admin", "instructor"] },
   { prefix: "/admin/opportunities", allowed: ["super_admin", "admin"] },
@@ -28,6 +29,7 @@ const ROLE_PREFIX_MAP: Array<{ prefix: string; allowed: UserRole[] }> = [
   { prefix: "/instructor", allowed: ["super_admin", "admin", "instructor"] },
   { prefix: "/mentor", allowed: ["super_admin", "admin", "mentor"] },
   { prefix: "/student", allowed: ["super_admin", "admin", "student"] },
+  { prefix: "/mock-tests", allowed: ["super_admin", "admin", "student"] },
 ];
 
 interface CachedSessionEntry {

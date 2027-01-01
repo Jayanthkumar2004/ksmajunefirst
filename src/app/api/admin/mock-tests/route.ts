@@ -1,0 +1,139 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
+import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
+import { mockTestSchema, toIsoOrNull } from "@/lib/mock-tests";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  const auth = await requireApiRoles(["super_admin", "admin"]);
+  if ("response" in auth) return auth.response;
+
+  const { searchParams } = new URL(request.url);
+  const status = searchParams.get("status") || "all";
+  const categoryId = searchParams.get("categoryId") || "all";
+  const q = (searchParams.get("q") || "").trim().toLowerCase();
+  const includeDeleted = searchParams.get("includeDeleted") === "1";
+
+  const admin = createSupabaseAdminClient();
+  let query = admin
+    .from("mock_tests")
+    .select(
+      "id, title, description, category_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, start_date, end_date, status, is_enabled, deleted_at, created_at, updated_at, mock_test_categories(id, name, slug)",
+    )
+    .order("created_at", { ascending: false });
+
+  if (!includeDeleted) query = query.is("deleted_at", null);
+  if (status !== "all") query = query.eq("status", status);
+  if (categoryId !== "all") query = query.eq("category_id", categoryId);
+
+  const [testsRes, catsRes, linksRes, attemptsRes] = await Promise.all([
+    query.limit(200),
+    admin.from("mock_test_categories").select("id, name, slug, description, sort_order, is_active").order("sort_order"),
+    admin.from("mock_test_questions").select("mock_test_id, coding_problem_id"),
+    admin.from("mock_test_attempts").select("mock_test_id, status, percentage, passed"),
+  ]);
+
+  if (testsRes.error) {
+    if (isMissingSchemaError(testsRes.error)) {
+      return NextResponse.json(
+        { error: "Run supabase/migrations/0018_mock_test_center.sql in Supabase SQL Editor.", migrationRequired: true, tests: [], categories: [] },
+        { status: 503 },
+      );
+    }
+    return NextResponse.json({ error: testsRes.error.message }, { status: 400 });
+  }
+
+  const qCounts = new Map<string, { total: number; coding: number }>();
+  for (const row of (linksRes.data ?? []) as Array<{ mock_test_id: string; coding_problem_id: string | null }>) {
+    const cur = qCounts.get(row.mock_test_id) ?? { total: 0, coding: 0 };
+    cur.total += 1;
+    if (row.coding_problem_id) cur.coding += 1;
+    qCounts.set(row.mock_test_id, cur);
+  }
+
+  const attCounts = new Map<string, number>();
+  for (const a of (attemptsRes.data ?? []) as Array<{ mock_test_id: string }>) {
+    attCounts.set(a.mock_test_id, (attCounts.get(a.mock_test_id) ?? 0) + 1);
+  }
+
+  let tests: Array<Record<string, unknown>> = (
+    (testsRes.data ?? []) as unknown as Array<Record<string, unknown>>
+  ).map((t) => {
+    const id = String(t.id);
+    const c = qCounts.get(id) ?? { total: 0, coding: 0 };
+    return {
+      ...t,
+      question_count: c.total,
+      coding_count: c.coding,
+      attempt_count: attCounts.get(id) ?? 0,
+    };
+  });
+
+  if (q) {
+    tests = tests.filter((t) => {
+      const hay = `${String(t.title ?? "")} ${String(t.company_name ?? "")}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  return NextResponse.json({
+    tests,
+    categories: catsRes.data ?? [],
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await requireApiRoles(["super_admin", "admin"]);
+  if ("response" in auth) return auth.response;
+
+  const raw = await request.json().catch(() => null);
+  const parsed = mockTestSchema.safeParse(raw);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Validation failed" },
+      { status: 400 },
+    );
+  }
+
+  const d = parsed.data;
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin
+    .from("mock_tests")
+    .insert({
+      title: d.title,
+      description: d.description || null,
+      category_id: d.category_id || null,
+      company_name: d.company_name || null,
+      difficulty: d.difficulty,
+      duration_minutes: d.duration_minutes,
+      passing_percentage: d.passing_percentage,
+      negative_marking_enabled: d.negative_marking_enabled,
+      default_negative_marks: d.default_negative_marks,
+      instructions: d.instructions || null,
+      max_attempts: d.max_attempts,
+      start_date: toIsoOrNull(d.start_date),
+      end_date: toIsoOrNull(d.end_date),
+      status: d.status,
+      is_enabled: d.is_enabled,
+      created_by: auth.ctx.userId,
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  await writeAuditLog({
+    actorId: auth.ctx.userId,
+    action: "mock_test.create",
+    entityType: "mock_test",
+    entityId: (data as { id: string }).id,
+    newValues: { title: d.title, company_name: d.company_name, status: d.status },
+  });
+
+  return NextResponse.json({ test: data }, { status: 201 });
+}
