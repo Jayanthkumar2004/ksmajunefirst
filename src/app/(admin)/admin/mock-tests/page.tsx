@@ -14,7 +14,7 @@ export default async function AdminMockTestsPage() {
     admin
       .from("mock_tests")
       .select(
-        "id, title, description, category_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, start_date, end_date, status, is_enabled, deleted_at, created_at, updated_at, mock_test_categories(id, name, slug)",
+        "id, title, description, category_id, company_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, start_date, end_date, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, deleted_at, created_at, updated_at, mock_test_categories(id, name, slug)",
       )
       .is("deleted_at", null)
       .order("created_at", { ascending: false })

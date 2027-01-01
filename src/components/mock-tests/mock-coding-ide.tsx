@@ -85,6 +85,7 @@ export function MockCodingIde({
   const [output, setOutput] = useState<string>("");
   const [verdict, setVerdict] = useState<string | null>(null);
   const [testSummary, setTestSummary] = useState<{ passed: number; total: number } | null>(null);
+  const [history, setHistory] = useState<Array<{ id: string; language: string; verdict: string; passed: number; total: number; at: string }>>([]);
   const [splitPct, setSplitPct] = useState(44);
 
   const handleLanguageChange = (nextLang: string) => {
@@ -128,6 +129,17 @@ export function MockCodingIde({
       setVerdict(data.verdict ?? null);
       if (mode === "submit") {
         setTestSummary({ passed: data.passedTests ?? 0, total: data.totalTests ?? 0 });
+        setHistory((prev) => [
+          {
+            id: data.submissionId ?? `${Date.now()}`,
+            language,
+            verdict: data.verdict ?? "submitted",
+            passed: data.passedTests ?? 0,
+            total: data.totalTests ?? 0,
+            at: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+          },
+          ...prev,
+        ].slice(0, 8));
         onSaveCode(code, language, data.submissionId);
         onSubmitted?.({
           verdict: data.verdict ?? "submitted",
@@ -280,6 +292,22 @@ export function MockCodingIde({
             </pre>
           </div>
         </div>
+
+        {history.length > 0 && (
+          <div className="rounded-md border border-border bg-background/50 p-2.5 text-[11px]">
+            <div className="mb-1.5 font-semibold text-muted-foreground">Submission History</div>
+            <div className="space-y-1">
+              {history.map((h) => (
+                <div key={h.id} className="flex items-center justify-between gap-2">
+                  <span className="capitalize font-medium text-foreground">{h.verdict.replace(/_/g, " ")}</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {h.language.toUpperCase()} &middot; {h.passed}/{h.total} cases &middot; {h.at}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

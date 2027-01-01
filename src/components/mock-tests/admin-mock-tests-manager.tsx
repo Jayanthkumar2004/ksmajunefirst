@@ -131,6 +131,10 @@ interface TestFormState {
   end_date: string;
   status: MockStatus;
   is_enabled: boolean;
+  password_protected: boolean;
+  access_password: string;
+  fullscreen_enabled: boolean;
+  fullscreen_mandatory: boolean;
 }
 
 const EMPTY_TEST_FORM: TestFormState = {
@@ -149,6 +153,10 @@ const EMPTY_TEST_FORM: TestFormState = {
   end_date: "",
   status: "draft",
   is_enabled: true,
+  password_protected: false,
+  access_password: "",
+  fullscreen_enabled: false,
+  fullscreen_mandatory: false,
 };
 
 function toLocalDateTime(iso: string | null | undefined): string {
@@ -312,6 +320,10 @@ export function AdminMockTestsManager({
       end_date: toLocalDateTime(t.end_date),
       status: t.status,
       is_enabled: t.is_enabled,
+      password_protected: Boolean(t.password_protected),
+      access_password: "",
+      fullscreen_enabled: Boolean(t.fullscreen_enabled),
+      fullscreen_mandatory: Boolean(t.fullscreen_mandatory),
     });
     setTestModalOpen(true);
   };
@@ -583,7 +595,7 @@ export function AdminMockTestsManager({
         <div className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <div className="text-xs text-muted-foreground">
-            Run <code className="rounded bg-elevated px-1 py-0.5 text-foreground">supabase/migrations/0018_mock_test_center.sql</code> in Supabase SQL Editor to activate the Mock Test Center tables, 17 seeded categories, auto-marks trigger, and RLS policies.
+            Run <code className="rounded bg-elevated px-1 py-0.5 text-foreground">supabase/migrations/0018_mock_test_center.sql</code> and <code className="rounded bg-elevated px-1 py-0.5 text-foreground">0019_mock_test_security_and_companies.sql</code> in Supabase project <code className="rounded bg-elevated px-1 py-0.5 text-foreground">ihsfuvirywtocqfuqqal</code>.
           </div>
         </div>
       )}
@@ -952,6 +964,58 @@ export function AdminMockTestsManager({
               <div className="flex flex-wrap gap-5 sm:col-span-2 text-xs">
                 <label className="inline-flex items-center gap-2"><input type="checkbox" checked={testForm.negative_marking_enabled} onChange={(e) => setTestForm({ ...testForm, negative_marking_enabled: e.target.checked })} className="accent-primary" /> Enable Negative Marking</label>
                 <label className="inline-flex items-center gap-2"><input type="checkbox" checked={testForm.is_enabled} onChange={(e) => setTestForm({ ...testForm, is_enabled: e.target.checked })} className="accent-primary" /> Enable Test</label>
+              </div>
+              {/* C. Security Settings: Optional Password Protection & Fullscreen Mode */}
+              <div className="space-y-3 rounded-lg border border-border bg-background/50 p-3.5 sm:col-span-2 text-xs">
+                <div className="font-semibold text-foreground">Security &amp; Exam Environment (Optional)</div>
+                <div className="space-y-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={testForm.password_protected}
+                      onChange={(e) => setTestForm({ ...testForm, password_protected: e.target.checked, access_password: "" })}
+                      className="accent-primary"
+                    />
+                    Enable Password Protection
+                  </label>
+                  {testForm.password_protected && (
+                    <Input
+                      type="password"
+                      autoComplete="new-password"
+                      value={testForm.access_password}
+                      onChange={(e) => setTestForm({ ...testForm, access_password: e.target.value })}
+                      placeholder={editingTestId ? "Enter new password (leave blank to keep existing)" : "Set test password (min 4 chars)"}
+                    />
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-5 pt-1">
+                  <label className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={testForm.fullscreen_enabled}
+                      onChange={(e) =>
+                        setTestForm({
+                          ...testForm,
+                          fullscreen_enabled: e.target.checked,
+                          fullscreen_mandatory: e.target.checked ? testForm.fullscreen_mandatory : false,
+                        })
+                      }
+                      className="accent-primary"
+                    />
+                    Enable Fullscreen Mode
+                  </label>
+                  {testForm.fullscreen_enabled && (
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={testForm.fullscreen_mandatory}
+                        onChange={(e) => setTestForm({ ...testForm, fullscreen_mandatory: e.target.checked })}
+                        className="accent-primary"
+                      />
+                      Start in Fullscreen automatically (users can still press Esc safely)
+                    </label>
+                  )}
+                </div>
               </div>
             </div>
             <div className="mt-5 flex justify-end gap-2 border-t border-border pt-3">

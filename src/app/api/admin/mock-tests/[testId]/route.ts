@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
-import { mockTestSchema, toIsoOrNull } from "@/lib/mock-tests";
+import { hashAssignmentPassword } from "@/lib/security/assignment-password";
+import { MOCK_TEST_SAFE_SELECT, mockTestSchema, toIsoOrNull } from "@/lib/mock-tests";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export async function GET(
 
   const admin = createSupabaseAdminClient();
   const [testRes, secRes, linkRes] = await Promise.all([
-    admin.from("mock_tests").select("*, mock_test_categories(id, name, slug)").eq("id", params.testId).maybeSingle(),
+    admin.from("mock_tests").select(MOCK_TEST_SAFE_SELECT).eq("id", params.testId).maybeSingle(),
     admin.from("mock_test_sections").select("id, mock_test_id, title, instructions, sort_order").eq("mock_test_id", params.testId).order("sort_order"),
     admin
       .from("mock_test_questions")
@@ -107,12 +108,28 @@ export async function PATCH(
   }
 
   const d = parsed.data;
+  const securityUpdates: Record<string, unknown> = {
+    password_protected: d.password_protected,
+    fullscreen_enabled: d.fullscreen_enabled,
+    fullscreen_mandatory: d.fullscreen_enabled ? d.fullscreen_mandatory : false,
+  };
+  if (!d.password_protected) {
+    // Disabling password protection clears hash immediately
+    securityUpdates.access_password_hash = null;
+  } else if (d.access_password && d.access_password.trim().length > 0) {
+    if (d.access_password.trim().length < 4) {
+      return NextResponse.json({ error: "Password must be at least 4 characters." }, { status: 400 });
+    }
+    securityUpdates.access_password_hash = hashAssignmentPassword(d.access_password.trim());
+  }
+
   const { data, error } = await admin
     .from("mock_tests")
     .update({
       title: d.title,
       description: d.description || null,
       category_id: d.category_id || null,
+      company_id: d.company_id || null,
       company_name: d.company_name || null,
       difficulty: d.difficulty,
       duration_minutes: d.duration_minutes,
@@ -125,9 +142,10 @@ export async function PATCH(
       end_date: toIsoOrNull(d.end_date),
       status: d.status,
       is_enabled: d.is_enabled,
+      ...securityUpdates,
     })
     .eq("id", params.testId)
-    .select("*")
+    .select(MOCK_TEST_SAFE_SELECT)
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });

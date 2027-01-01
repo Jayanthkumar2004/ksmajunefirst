@@ -19,7 +19,7 @@ export default async function MockTestDetailPage({ params }: { params: { testId:
     supabase
       .from("mock_tests")
       .select(
-        "id, title, description, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, status, is_enabled, mock_test_categories(name)",
+        "id, title, description, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, mock_test_categories(name)",
       )
       .eq("id", params.testId)
       .eq("status", "published")
@@ -50,6 +50,9 @@ export default async function MockTestDetailPage({ params }: { params: { testId:
     default_negative_marks: number;
     instructions: string | null;
     max_attempts: number;
+    password_protected?: boolean;
+    fullscreen_enabled?: boolean;
+    fullscreen_mandatory?: boolean;
     mock_test_categories?: { name?: string } | null;
   };
   const links = (linksRes.data ?? []) as Array<{ id: string; coding_problem_id: string | null }>;
@@ -138,6 +141,9 @@ export default async function MockTestDetailPage({ params }: { params: { testId:
               <StartMockButton
                 testId={test.id}
                 label={activeAttempt ? "Resume In-Progress Test" : "Confirm & Start Test"}
+                passwordProtected={Boolean(test.password_protected)}
+                fullscreenEnabled={Boolean(test.fullscreen_enabled)}
+                fullscreenMandatory={Boolean(test.fullscreen_mandatory)}
               />
             )}
           </div>

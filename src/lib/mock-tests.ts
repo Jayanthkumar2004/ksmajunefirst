@@ -44,11 +44,30 @@ export interface MockTestCategory {
   is_active: boolean;
 }
 
+export interface MockTestCompany {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  logo_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface MockTestSection {
+  id: string;
+  mock_test_id: string;
+  title: string;
+  instructions: string | null;
+  sort_order: number;
+}
+
 export interface MockTest {
   id: string;
   title: string;
   description: string | null;
   category_id: string | null;
+  company_id?: string | null;
   company_name: string | null;
   difficulty: MockDifficulty;
   duration_minutes: number;
@@ -62,6 +81,9 @@ export interface MockTest {
   end_date: string | null;
   status: MockStatus;
   is_enabled: boolean;
+  password_protected?: boolean;
+  fullscreen_enabled?: boolean;
+  fullscreen_mandatory?: boolean;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
@@ -70,6 +92,9 @@ export interface MockTest {
   coding_count?: number;
   attempt_count?: number;
 }
+
+export const MOCK_TEST_SAFE_SELECT =
+  "id, title, description, category_id, company_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, instructions, max_attempts, start_date, end_date, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, deleted_at, created_at, updated_at, mock_test_categories(id, name, slug)";
 
 export interface SafeMockQuestion {
   mock_test_question_id: string;
@@ -112,6 +137,7 @@ export const mockTestSchema = z.object({
   title: z.string().trim().min(2, "Test title is required").max(180),
   description: z.string().trim().max(3000).optional().nullable().or(z.literal("")),
   category_id: z.string().uuid().optional().nullable().or(z.literal("")),
+  company_id: z.string().uuid().optional().nullable().or(z.literal("")),
   company_name: z.string().trim().max(120).optional().nullable().or(z.literal("")),
   difficulty: z.enum(MOCK_DIFFICULTIES).default("medium"),
   duration_minutes: z.coerce.number().int().min(1).max(360).default(60),
@@ -124,6 +150,24 @@ export const mockTestSchema = z.object({
   end_date: z.string().trim().optional().nullable().or(z.literal("")),
   status: z.enum(MOCK_STATUSES).default("draft"),
   is_enabled: z.boolean().default(true),
+  password_protected: z.boolean().default(false),
+  access_password: z.string().max(120).optional().nullable().or(z.literal("")),
+  fullscreen_enabled: z.boolean().default(false),
+  fullscreen_mandatory: z.boolean().default(false),
+});
+
+export const companySchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(500).optional().nullable().or(z.literal("")),
+  logo_url: z.string().trim().max(500).optional().nullable().or(z.literal("")),
+  sort_order: z.coerce.number().int().min(0).max(999).default(0),
+  is_active: z.boolean().default(true),
+});
+
+export const sectionSchema = z.object({
+  title: z.string().trim().min(2).max(140),
+  instructions: z.string().trim().max(2000).optional().nullable().or(z.literal("")),
+  sort_order: z.coerce.number().int().min(0).max(999).default(0),
 });
 
 export const categorySchema = z.object({

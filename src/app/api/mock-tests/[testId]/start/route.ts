@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireApiRoles } from "@/lib/services/audit";
+import { verifyUnlockToken } from "@/lib/security/assignment-password";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: { testId: string } },
 ) {
   const auth = await requireApiRoles(["super_admin", "admin", "student"]);
@@ -15,12 +16,25 @@ export async function POST(
   const admin = createSupabaseAdminClient();
   const { data: test, error: testErr } = await admin
     .from("mock_tests")
-    .select("id, title, duration_minutes, total_marks, max_attempts, start_date, end_date, status, is_enabled, deleted_at")
+    .select("id, title, duration_minutes, total_marks, max_attempts, start_date, end_date, status, is_enabled, deleted_at, password_protected, access_password_hash")
     .eq("id", params.testId)
     .maybeSingle();
 
   if (testErr || !test || test.deleted_at || test.status !== "published" || !test.is_enabled) {
     return NextResponse.json({ error: "Mock test is not available." }, { status: 404 });
+  }
+
+  // Strictly enforce server-side password unlock cookie when password protection is enabled
+  if (test.password_protected && test.access_password_hash) {
+    const cookieName = `ksma_mt_${test.id.replace(/-/g, "").slice(0, 16)}`;
+    const token = request.cookies.get(cookieName)?.value;
+    const isAdmin = auth.ctx.roles.includes("super_admin") || auth.ctx.roles.includes("admin");
+    if (!isAdmin && !verifyUnlockToken(token, auth.ctx.userId, `mt_${test.id}`, test.access_password_hash)) {
+      return NextResponse.json(
+        { error: "Test password required. Please unlock this mock test first.", passwordRequired: true },
+        { status: 403 },
+      );
+    }
   }
 
   const nowMs = Date.now();

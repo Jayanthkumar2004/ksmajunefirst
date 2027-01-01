@@ -10,6 +10,7 @@ import {
   Clock,
   Code2,
   FileText,
+  Lock,
   Search,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -169,7 +170,8 @@ export function StudentMockCatalog({
                 </div>
               </div>
               <div className="flex items-center justify-between border-t border-border/60 bg-elevated/20 px-4 py-3 sm:px-5">
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1.5">
+                  {t.password_protected && <Lock className="h-3 w-3 text-warning" />}
                   {t.negative_marking_enabled ? "Negative marking ON" : "No negative marking"}
                   {(t.coding_count ?? 0) > 0 ? ` · ${t.coding_count} coding` : ""}
                 </span>

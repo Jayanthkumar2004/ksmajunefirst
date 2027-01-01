@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireApiRoles, writeAuditLog } from "@/lib/services/audit";
+import { hashAssignmentPassword } from "@/lib/security/assignment-password";
 import { isMissingSchemaError } from "@/lib/supabase/schema-compat";
-import { mockTestSchema, toIsoOrNull } from "@/lib/mock-tests";
+import { MOCK_TEST_SAFE_SELECT, mockTestSchema, toIsoOrNull } from "@/lib/mock-tests";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,11 +30,12 @@ export async function GET(request: NextRequest) {
   if (status !== "all") query = query.eq("status", status);
   if (categoryId !== "all") query = query.eq("category_id", categoryId);
 
-  const [testsRes, catsRes, linksRes, attemptsRes] = await Promise.all([
+  const [testsRes, catsRes, linksRes, attemptsRes, companiesRes] = await Promise.all([
     query.limit(200),
     admin.from("mock_test_categories").select("id, name, slug, description, sort_order, is_active").order("sort_order"),
     admin.from("mock_test_questions").select("mock_test_id, coding_problem_id"),
     admin.from("mock_test_attempts").select("mock_test_id, status, percentage, passed"),
+    admin.from("mock_test_companies").select("id, name, slug, description, logo_url, sort_order, is_active").order("sort_order"),
   ]);
 
   if (testsRes.error) {
@@ -82,6 +84,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     tests,
     categories: catsRes.data ?? [],
+    companies: companiesRes.error ? [] : (companiesRes.data ?? []),
   });
 }
 
@@ -99,6 +102,16 @@ export async function POST(request: NextRequest) {
   }
 
   const d = parsed.data;
+  if (d.password_protected && (!d.access_password || d.access_password.trim().length < 4)) {
+    return NextResponse.json(
+      { error: "Password must be at least 4 characters when password protection is enabled." },
+      { status: 400 },
+    );
+  }
+  const passwordHash = d.password_protected && d.access_password?.trim()
+    ? hashAssignmentPassword(d.access_password.trim())
+    : null;
+
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin
     .from("mock_tests")
@@ -106,6 +119,7 @@ export async function POST(request: NextRequest) {
       title: d.title,
       description: d.description || null,
       category_id: d.category_id || null,
+      company_id: d.company_id || null,
       company_name: d.company_name || null,
       difficulty: d.difficulty,
       duration_minutes: d.duration_minutes,
@@ -118,9 +132,13 @@ export async function POST(request: NextRequest) {
       end_date: toIsoOrNull(d.end_date),
       status: d.status,
       is_enabled: d.is_enabled,
+      password_protected: d.password_protected,
+      access_password_hash: passwordHash,
+      fullscreen_enabled: d.fullscreen_enabled,
+      fullscreen_mandatory: d.fullscreen_enabled ? d.fullscreen_mandatory : false,
       created_by: auth.ctx.userId,
     })
-    .select("*")
+    .select(MOCK_TEST_SAFE_SELECT)
     .single();
 
   if (error) {

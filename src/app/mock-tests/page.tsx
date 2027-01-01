@@ -14,7 +14,7 @@ export default async function StudentMockTestsPage() {
     supabase
       .from("mock_tests")
       .select(
-        "id, title, description, category_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, max_attempts, start_date, end_date, status, is_enabled, created_at, mock_test_categories(id, name, slug)",
+        "id, title, description, category_id, company_name, difficulty, duration_minutes, total_marks, passing_percentage, negative_marking_enabled, default_negative_marks, max_attempts, start_date, end_date, status, is_enabled, password_protected, fullscreen_enabled, fullscreen_mandatory, created_at, mock_test_categories(id, name, slug)",
       )
       .eq("status", "published")
       .eq("is_enabled", true)
