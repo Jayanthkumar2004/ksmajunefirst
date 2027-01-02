@@ -33,7 +33,7 @@ export default async function AdminStudentsPage() {
         .order("created_at", { ascending: false }),
       supabase
         .from("student_enrollments")
-        .select("student_id, courses(title)")
+        .select("student_id, course_id, courses(title)")
         .in("student_id", studentIds),
       supabase
         .from("user_presence")
@@ -60,23 +60,31 @@ export default async function AdminStudentsPage() {
     }
 
     const courseMap = new Map<string, string[]>();
+    const courseIdMap = new Map<string, string[]>();
     for (const e of (enrollRes.data ?? []) as unknown as Array<{
       student_id: string;
+      course_id: string;
       courses: { title: string } | null;
     }>) {
+      if (e.course_id) {
+        const idList = courseIdMap.get(e.student_id) ?? [];
+        if (!idList.includes(e.course_id)) idList.push(e.course_id);
+        courseIdMap.set(e.student_id, idList);
+      }
       if (e.courses?.title) {
         const list = courseMap.get(e.student_id) ?? [];
-        list.push(e.courses.title);
+        if (!list.includes(e.courses.title)) list.push(e.courses.title);
         courseMap.set(e.student_id, list);
       }
     }
 
-    students = ((profilesRes.data ?? []) as Array<Omit<StudentRow, "courses">>).map((p) => {
+    students = ((profilesRes.data ?? []) as Array<Omit<StudentRow, "courses" | "course_ids">>).map((p) => {
       const pres = presenceMap.get(p.id);
       return {
         ...p,
         status: p.status ?? (p.is_active ? "active" : "inactive"),
         courses: courseMap.get(p.id) ?? [],
+        course_ids: courseIdMap.get(p.id) ?? [],
         is_online: pres?.is_online ?? false,
         last_seen_at: pres?.last_seen_at ?? null,
       };

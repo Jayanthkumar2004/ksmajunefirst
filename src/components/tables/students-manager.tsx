@@ -45,6 +45,7 @@ export interface StudentRow {
   community_banned: boolean;
   created_at: string;
   courses: string[];
+  course_ids?: string[];
   is_online?: boolean;
   last_seen_at?: string | null;
 }
@@ -140,7 +141,7 @@ export function StudentsManager({
   const [eName, setEName] = useState("");
   const [ePhone, setEPhone] = useState("");
   const [eBio, setEBio] = useState("");
-  const [eCourseId, setECourseId] = useState("");
+  const [eCourseIds, setECourseIds] = useState<string[]>([]);
   const [eBatchId, setEBatchId] = useState("");
   const [eMentorId, setEMentorId] = useState("");
   const [eCommBan, setECommBan] = useState(false);
@@ -259,6 +260,7 @@ export function StudentsManager({
           community_banned: false,
           created_at: new Date().toISOString(),
           courses: courseLabel ? [courseLabel] : [],
+          course_ids: cCourseId ? [cCourseId] : [],
         },
         ...prev,
       ]);
@@ -282,7 +284,16 @@ export function StudentsManager({
     setEPhone(s.phone ?? "");
     setEBio(s.bio ?? "");
     setECommBan(Boolean(s.community_banned));
-    setECourseId("");
+    if (Array.isArray(s.course_ids) && s.course_ids.length > 0) {
+      setECourseIds(Array.from(new Set(s.course_ids)));
+    } else if (s.courses.length > 0) {
+      const matched = courses
+        .filter((c) => s.courses.includes(c.label))
+        .map((c) => c.id);
+      setECourseIds(Array.from(new Set(matched)));
+    } else {
+      setECourseIds([]);
+    }
     setEBatchId("");
     setEMentorId("");
   };
@@ -301,7 +312,7 @@ export function StudentsManager({
           phone: ePhone,
           bio: eBio,
           communityBanned: eCommBan,
-          courseId: eCourseId,
+          courseIds: Array.from(new Set(eCourseIds)),
           batchId: eBatchId,
           mentorId: eMentorId,
         }),
@@ -311,7 +322,10 @@ export function StudentsManager({
         toast.error(data.error || "Update failed");
         return;
       }
-      const addedCourse = courses.find((c) => c.id === eCourseId)?.label;
+      const uniqueSelectedIds = Array.from(new Set(eCourseIds));
+      const nextCourseLabels = uniqueSelectedIds
+        .map((id) => courses.find((c) => c.id === id)?.label)
+        .filter((lbl): lbl is string => Boolean(lbl));
       setStudents((prev) =>
         prev.map((s) =>
           s.id === editing.id
@@ -321,7 +335,8 @@ export function StudentsManager({
                 phone: ePhone || null,
                 bio: eBio || null,
                 community_banned: eCommBan,
-                courses: addedCourse && !s.courses.includes(addedCourse) ? [...s.courses, addedCourse] : s.courses,
+                courses: nextCourseLabels,
+                course_ids: uniqueSelectedIds,
               }
             : s,
         ),
@@ -811,7 +826,7 @@ export function StudentsManager({
       {/* EDIT STUDENT MODAL */}
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <Card className="w-full max-w-lg">
+          <Card className="custom-scrollbar max-h-[90vh] w-full max-w-lg overflow-y-auto">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Edit Student: {editing.full_name}</CardTitle>
               <Button variant="ghost" size="icon" onClick={() => setEditing(null)}>
@@ -834,11 +849,69 @@ export function StudentsManager({
                   <Label className="text-xs">Bio / Notes</Label>
                   <Textarea value={eBio} onChange={(e) => setEBio(e.target.value)} />
                 </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <select className="h-10 rounded-lg border border-input bg-background px-2 text-xs" value={eCourseId} onChange={(e) => setECourseId(e.target.value)}>
-                    <option value="">Enroll course...</option>
-                    {courses.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-                  </select>
+                <div className="space-y-2 rounded-lg border border-input bg-background p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Label className="text-xs font-medium">Enroll Courses / Modules</Label>
+                      <Badge variant="secondary" className="text-[10px] tabular-nums">
+                        {eCourseIds.length} selected
+                      </Badge>
+                    </div>
+                    {courses.length > 0 && (
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setECourseIds(courses.map((c) => c.id))}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          Select All
+                        </button>
+                        <span className="text-muted-foreground">&middot;</span>
+                        <button
+                          type="button"
+                          onClick={() => setECourseIds([])}
+                          className="font-medium text-muted-foreground hover:text-foreground hover:underline"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {courses.length === 0 ? (
+                    <p className="py-2 text-xs text-muted-foreground">No courses or modules available.</p>
+                  ) : (
+                    <div className="custom-scrollbar max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                      {courses.map((c) => {
+                        const checked = eCourseIds.includes(c.id);
+                        return (
+                          <label
+                            key={c.id}
+                            className={`flex cursor-pointer items-start gap-2.5 rounded-md border px-2.5 py-2 text-xs transition-colors ${
+                              checked
+                                ? "border-primary/40 bg-primary/10 text-foreground"
+                                : "border-border bg-surface text-foreground/90 hover:bg-elevated"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                setECourseIds((prev) =>
+                                  e.target.checked
+                                    ? Array.from(new Set([...prev, c.id]))
+                                    : prev.filter((id) => id !== c.id),
+                                );
+                              }}
+                              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                            />
+                            <span className="leading-snug">{c.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
                   <select className="h-10 rounded-lg border border-input bg-background px-2 text-xs" value={eBatchId} onChange={(e) => setEBatchId(e.target.value)}>
                     <option value="">Change batch...</option>
                     {batches.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}

@@ -15,6 +15,7 @@ const patchUserSchema = z.discriminatedUnion("action", [
     learningGoals: z.string().trim().max(1000).optional().or(z.literal("")),
     communityBanned: z.boolean().optional(),
     courseId: z.string().uuid().optional().or(z.literal("")),
+    courseIds: z.array(z.string().uuid()).optional(),
     batchId: z.string().uuid().optional().or(z.literal("")),
     mentorId: z.string().uuid().optional().or(z.literal("")),
   }),
@@ -83,7 +84,47 @@ export async function PATCH(
     const { error } = await admin.from("profiles").update(updates).eq("id", targetId);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-    if (payload.courseId) {
+    if (Array.isArray(payload.courseIds)) {
+      const uniqueIds = Array.from(new Set(payload.courseIds));
+      const { data: existingRows, error: exErr } = await admin
+        .from("student_enrollments")
+        .select("course_id, batch_id")
+        .eq("student_id", targetId);
+
+      if (exErr) return NextResponse.json({ error: exErr.message }, { status: 400 });
+
+      const existingMap = new Map(
+        ((existingRows ?? []) as Array<{ course_id: string; batch_id: string | null }>).map((r) => [
+          r.course_id,
+          r.batch_id,
+        ]),
+      );
+
+      // Remove only courses/modules that were explicitly deselected
+      const toRemove = Array.from(existingMap.keys()).filter((cid) => !uniqueIds.includes(cid));
+      if (toRemove.length > 0) {
+        const { error: delErr } = await admin
+          .from("student_enrollments")
+          .delete()
+          .eq("student_id", targetId)
+          .in("course_id", toRemove);
+        if (delErr) return NextResponse.json({ error: delErr.message }, { status: 400 });
+      }
+
+      // Upsert all selected courses/modules without duplicates
+      if (uniqueIds.length > 0) {
+        const upsertRows = uniqueIds.map((cid) => ({
+          student_id: targetId,
+          course_id: cid,
+          batch_id: payload.batchId ? payload.batchId : (existingMap.get(cid) ?? null),
+          status: "active",
+        }));
+        const { error: upErr } = await admin
+          .from("student_enrollments")
+          .upsert(upsertRows, { onConflict: "student_id,course_id" });
+        if (upErr) return NextResponse.json({ error: upErr.message }, { status: 400 });
+      }
+    } else if (payload.courseId) {
       await admin.from("student_enrollments").upsert(
         {
           student_id: targetId,
