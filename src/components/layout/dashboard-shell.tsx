@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Award,
@@ -113,8 +113,73 @@ export function DashboardShell({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const prefetchedRef = useRef<Set<string>>(new Set());
 
   const breadcrumbs = useMemo(() => buildBreadcrumbs(pathname, title), [pathname, title]);
+
+  const canPrefetch = useCallback((): boolean => {
+    if (typeof navigator === "undefined") return false;
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData) return false;
+    if (conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g") return false;
+    return true;
+  }, []);
+
+  const prefetchOnce = useCallback(
+    (href: string) => {
+      if (!href || href === pathname || prefetchedRef.current.has(href)) return;
+      if (!canPrefetch()) return;
+      prefetchedRef.current.add(href);
+      router.prefetch(href);
+    },
+    [canPrefetch, pathname, router],
+  );
+
+  // Clear instant navigation indicator as soon as route changes
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  // Safety clear so progress bar never gets stuck if navigation is aborted
+  useEffect(() => {
+    if (!pendingHref) return;
+    const t = window.setTimeout(() => setPendingHref(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [pendingHref]);
+
+  // Idle-warm top 6 primary routes once per shell mount (fixes mobile having no mouse hover!)
+  useEffect(() => {
+    if (!canPrefetch()) return;
+    const priority = navItems
+      .map((i) => i.href)
+      .filter((h) => h !== pathname)
+      .slice(0, 6);
+    const timers: number[] = [];
+    const startId = window.setTimeout(() => {
+      priority.forEach((href, idx) => {
+        timers.push(window.setTimeout(() => prefetchOnce(href), idx * 180));
+      });
+    }, 1800);
+    return () => {
+      window.clearTimeout(startId);
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+    // Intentionally run once per shell mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // When mobile drawer opens, gently stagger-prefetch remaining nav items
+  useEffect(() => {
+    if (!mobileOpen || !canPrefetch()) return;
+    const remaining = navItems
+      .map((i) => i.href)
+      .filter((h) => h !== pathname && !prefetchedRef.current.has(h));
+    const timers = remaining.map((href, idx) =>
+      window.setTimeout(() => prefetchOnce(href), idx * 120),
+    );
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [mobileOpen, navItems, pathname, canPrefetch, prefetchOnce]);
 
   const handleLogout = async () => {
     try {
@@ -182,30 +247,34 @@ export function DashboardShell({
           const isActive = isRoot
             ? pathname === item.href
             : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const isPending = pendingHref === item.href && !isActive;
 
           return (
             <Link
               key={item.href}
               href={item.href}
               prefetch={false}
-              onMouseEnter={() => router.prefetch(item.href)}
-              onFocus={() => router.prefetch(item.href)}
-              onClick={() => setMobileOpen(false)}
+              onMouseEnter={() => prefetchOnce(item.href)}
+              onFocus={() => prefetchOnce(item.href)}
+              onClick={() => {
+                if (!isActive) setPendingHref(item.href);
+                setMobileOpen(false);
+              }}
               title={collapsed && !isMobile ? item.label : undefined}
               className={cn(
                 "group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
-                isActive
+                isActive || isPending
                   ? "bg-sidebar-accent text-foreground"
                   : "text-muted-foreground hover:bg-elevated hover:text-foreground",
               )}
             >
-              {isActive && (
+              {(isActive || isPending) && (
                 <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-primary" />
               )}
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0 transition-colors",
-                  isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
+                  isActive || isPending ? "text-primary" : "text-muted-foreground group-hover:text-foreground",
                 )}
                 strokeWidth={1.75}
               />
@@ -256,6 +325,12 @@ export function DashboardShell({
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-6 lg:bg-surface/95 lg:backdrop-blur">
+          {pendingHref && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] animate-pulse bg-primary"
+            />
+          )}
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"

@@ -43,7 +43,7 @@ interface CachedSessionEntry {
   expiresAt: number;
 }
 
-const SESSION_CACHE_TTL_MS = 60_000;
+const SESSION_CACHE_TTL_MS = 180_000;
 const SESSION_CACHE_MAX = 500;
 const SESSION_COOKIE_NAME = "ksma_sc";
 const sessionCache = new Map<string, CachedSessionEntry>();
@@ -397,7 +397,7 @@ export async function updateSession(request: NextRequest) {
           sameSite: "lax",
           secure: process.env.NODE_ENV === "production",
           path: "/",
-          maxAge: 60,
+          maxAge: 180,
         });
       }
     }
