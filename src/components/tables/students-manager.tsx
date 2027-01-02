@@ -547,7 +547,7 @@ export function StudentsManager({
       )}
 
       <Card className="border-border">
-        <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <CardHeader className="flex flex-col gap-3 px-4 py-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">
             <CardTitle>Students Directory ({filtered.length})</CardTitle>
             {!presenceMigrationRequired && (
@@ -598,7 +598,7 @@ export function StudentsManager({
             )}
           </div>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent className="overflow-x-auto px-4 pb-4 pt-0 sm:px-5">
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="border-b border-border text-xs uppercase text-muted-foreground">
               <tr>

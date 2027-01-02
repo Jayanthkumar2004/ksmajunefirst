@@ -297,6 +297,9 @@ export function DashboardShell({
     </div>
   );
 
+  const isWideDirectory =
+    pathname === "/admin/students" || pathname.startsWith("/admin/students/");
+
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       <PresenceTracker userId={profile.id} />
@@ -375,7 +378,16 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1360px] flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main
+          className={cn(
+            "w-full flex-1",
+            isWideDirectory
+              ? "max-w-none px-4 py-4 sm:px-5 sm:py-5"
+              : "mx-auto max-w-[1360px] p-4 sm:p-6 lg:p-8",
+          )}
+        >
+          {children}
+        </main>
       </div>
     </div>
   );
